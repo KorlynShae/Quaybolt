@@ -22,7 +22,7 @@
 
 ### 使用预编译包
 
-预编译包将在 [GitHub Releases](https://github.com/KorlynShae/Quaybolt/releases) 发布。已有 **x86_64** 测试包的用户可按下表安装。若只有源码，请跳到[从源码构建](#从源码构建)。
+从 [GitHub Releases](https://github.com/KorlynShae/Quaybolt/releases) 下载适合你系统的 **x86_64** 安装包，按下表安装。若只有源码，请跳到[从源码构建](#从源码构建)。
 
 在安装包所在目录打开终端，只执行与你的系统对应的命令。以下文件名以 0.1.0 为例。
 

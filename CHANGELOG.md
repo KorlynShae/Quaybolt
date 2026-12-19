@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-### 0.1.0（未发布）
+### 0.1.0（预发布，2026-12-19）
 
 首个测试版本，面向 x86_64 Linux 桌面。
 
@@ -33,7 +33,7 @@
 
 ## English
 
-### 0.1.0 (Unreleased)
+### 0.1.0 (Pre-release, 2026-12-19)
 
 First test build for x86_64 Linux desktops.
 

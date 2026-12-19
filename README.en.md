@@ -22,7 +22,7 @@ Quaybolt supports Genshin Impact and Honkai: Star Rail in both China and Global 
 
 ### Use a prebuilt package
 
-Prebuilt packages will be published on [GitHub Releases](https://github.com/KorlynShae/Quaybolt/releases). If you have an **x86_64** test package, follow the instructions below. If you have the source code, skip to [Build from source](#build-from-source).
+Download the **x86_64** package for your distribution from [GitHub Releases](https://github.com/KorlynShae/Quaybolt/releases) and follow the instructions below. If you have the source code, skip to [Build from source](#build-from-source).
 
 Open a terminal in the folder containing the package and run only the command for your system. These examples use version 0.1.0.
 
