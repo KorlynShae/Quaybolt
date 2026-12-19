@@ -1,0 +1,61 @@
+# 更新日志 · Changelog
+
+[简体中文](#简体中文) · [English](#english)
+
+## 简体中文
+
+### 0.1.0（未发布）
+
+首个测试版本，面向 x86_64 Linux 桌面。
+
+#### 游戏与启动
+
+- 在同一个游戏库管理《原神》和《崩坏：星穹铁道》。封面分别显示国服与国际服的安装状态，每款游戏记住上次选择的区服。
+- 可安装推荐的 UMU 和 DW-Proton，也可使用已有组件。启动器自动为每款游戏的不同区服分配 Wine 前缀。
+- 支持设置着色器缓存上限。安装 Gamescope 后可使用鼠标锁定。
+
+#### 安装与维护
+
+- 支持全新下载、导入已有安装、预下载和差分更新。补丁无法应用时，启动器会下载所需的文件分块。
+- 支持在线校验、离线校验和文件修复。游戏页会根据本地状态显示下载、更新、修复或开始游戏。
+- 首次安装按界面语言下载语音包，之后可单独安装、修复或删除语音包。
+- 卸载时将整个游戏目录移至回收站，包括语音包、截图和其他文件。
+
+#### 界面与发行包
+
+- 界面支持简体中文、英语、日语和韩语，支持浅色、深色和跟随系统。任务日志与启动日志可在窗口底部切换。
+- 提供 Ubuntu 24.04、Ubuntu 26.04、Debian 13、Arch Linux 和 Fedora 44 的本地打包脚本，以及通用 AppImage 构建脚本。
+
+#### 已知限制
+
+- 《原神》国际服曾在 DW-Proton 11.0-18 下以代码 5 退出。遇到此问题时可查看启动日志及 Proton 日志中的 HoYoProtect 加载信息。
+- 容器测试验证了启动器界面和安装流程，尚未在每个发行版上完成游戏登录和跨版本更新验证。
+
+## English
+
+### 0.1.0 (Unreleased)
+
+First test build for x86_64 Linux desktops.
+
+#### Games and launching
+
+- Manage Genshin Impact and Honkai: Star Rail in one library. Each card shows both China and Global installation states and remembers the last region selected.
+- Install the recommended UMU and DW-Proton versions or use existing ones. Quaybolt assigns a separate Wine prefix to each game and region.
+- Set a shader cache limit and optionally lock the cursor with Gamescope.
+
+#### Installation and maintenance
+
+- Download games, import existing installations, preload updates, and apply patches. If a patch cannot be applied, Quaybolt downloads the required file chunks.
+- Verify files online or offline and repair damaged installations. The main button changes between Download, Update, Repair, and Play.
+- New installations include the voice pack matching the interface language. Install, repair, or remove individual voice packs later.
+- Uninstalling moves the entire game folder to the trash, including voice packs, screenshots, and personal files.
+
+#### Interface and packages
+
+- Choose Simplified Chinese, English, Japanese, or Korean. Use light mode, dark mode, or the system theme. Switch between task and launch logs at the bottom of the window.
+- Build native packages for Ubuntu 24.04, Ubuntu 26.04, Debian 13, Arch Linux, and Fedora 44, or build an AppImage.
+
+#### Known limitations
+
+- Genshin Impact Global has exited with code 5 under DW-Proton 11.0-18. If this happens, check the launch log and look for HoYoProtect messages in the Proton log.
+- Container tests cover the launcher interface and installation workflow. Game login and updates between game versions still need testing on each distribution.

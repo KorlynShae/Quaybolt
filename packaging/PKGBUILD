@@ -1,0 +1,12 @@
+# Local binary packaging recipe. The build script supplies the staged install.
+pkgname=quaybolt
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Linux game launcher for Genshin Impact and Honkai: Star Rail'
+arch=(x86_64)
+license=(GPL-3.0-only MIT)
+depends=(qt6-base curl zlib zstd tar unzip ca-certificates)
+options=(!debug !strip)
+package() {
+    cp -r /stage/usr "$pkgdir/"
+}

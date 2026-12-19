@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Quaybolt
+Name[zh]=栈跃
+GenericName=Game Launcher
+GenericName[zh]=游戏启动器
+GenericName[ja]=ゲームランチャー
+GenericName[ko]=게임 런처
+Comment=Launch Genshin Impact and Honkai: Star Rail on Linux
+Comment[ja]=Linux で原神と崩壊：スターレイルを起動
+Comment[ko]=Linux에서 원신과 붕괴: 스타레일 실행
+Comment[zh]=在 Linux 上启动《原神》与《崩坏：星穹铁道》
+Exec=quaybolt
+Icon=quaybolt
+Terminal=false
+Categories=Game;
+Keywords=game;launcher;genshin;starrail;
+StartupWMClass=quaybolt
