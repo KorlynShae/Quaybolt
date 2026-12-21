@@ -6,6 +6,8 @@
 
 ### 未发布
 
+### 0.2.0（预发布，2026-12-21）
+
 - 游戏主页显示官方无文字背景，启动时检查更新，离线时使用本地缓存。
 - 游戏管理和启动器设置分开显示。游戏主页左上角可返回游戏库，也可以按 Esc 逐级返回。
 - 任务和日志可从顶栏展开，浮层不会挤压游戏页面。启动游戏时不再自动打开日志。
@@ -41,6 +43,8 @@
 ## English
 
 ### Unreleased
+
+### 0.2.0 (Pre-release, 2026-12-21)
 
 - Game pages load official text-free backgrounds, check for new artwork at startup and reuse cached images offline.
 - Game management and launcher settings have separate pages. Use the top-left Back button to return to the library or Esc to go back one level.
