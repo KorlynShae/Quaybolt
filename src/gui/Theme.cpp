@@ -107,9 +107,17 @@ void Theme::refresh() {
     QString css = R"(
         QWidget { font-size: 14px; color: @text; }
         QMainWindow, QDialog, QScrollArea, QStackedWidget, QScrollArea > QWidget > QWidget { background: @bg; }
-        QFrame#header, QWidget#taskPanel { background: @surface; }
+        QScrollArea#gameBackdrop > QWidget > QWidget { background: transparent; }
+        QStackedWidget#logViews { background: transparent; }
+        QFrame#gameConfiguration { background: @bg; border: none; }
+        QFrame#cursorPlate { background: @glass; border: 1px solid @edge; border-radius: 17px; }
+        QFrame#header QPushButton { padding: 7px 10px; }
+        QPushButton#gameSettings { font-size: 15px; font-weight: 600; border-radius: 12px; }
+        QPushButton#closeGameSettings, QPushButton#backFromSettings { padding: 7px 12px; }
+        QWidget#logPanel, QWidget#taskPanel { border: 1px solid @edge; border-radius: 12px; }
+        QFrame#header, QWidget#logPanel, QWidget#taskPanel { background: @surface; }
         QFrame#header { border-bottom: 1px solid @edge; }
-        QWidget#taskPanel { border-top: 1px solid @edge; }
+        QPushButton#openTasks[tone="bad"] { color: @bad; }
         QLabel#brand { font-size: 20px; font-weight: 750; }
         QLabel#wordmark { font-weight: 650; font-size: 16px; color: @secondary; }
         QLabel#componentLocation { font-size: 12px; color: @secondary; }
@@ -120,14 +128,10 @@ void Theme::refresh() {
         QPushButton#gameCard:hover { background: @surface; border-color: @edge; }
         QPushButton#gameCard:focus, QPushButton#gameCard:pressed { background: @tint; border-color: @accent; }
         QLabel#libraryTitle { color: @text; font-size: 16px; font-weight: 650; }
-        QLabel#coverTitle { color: white; font-size: 34px; font-weight: 750; }
-        QLabel#coverEnglish { color: #d3e6ff; font-size: 12px; letter-spacing: 2px; font-weight: 600; }
         QLabel#coverState { color: white; background: rgba(9,20,37,192); border-radius: 6px;
                             padding: 4px 7px; font-size: 12px; font-weight: 550; }
         QLabel#coverState[selected="true"] { background: rgba(27,79,171,228); }
         QLabel#count { color: @secondary; font-size: 14px; }
-        QPushButton#back { background: transparent; color: #d3e6ff; border: none; padding: 2px 0; }
-        QPushButton#back:hover { color: white; }
         QLabel#taskStatus[tone="bad"] { color: @bad; }
         QLabel[tone="good"] { color: @good; }
         QLabel[tone="bad"] { color: @bad; }
@@ -155,6 +159,7 @@ void Theme::refresh() {
         QPushButton[themeChoice="true"] { padding: 99px 8px 12px; border: 2px solid @edge; border-radius: 12px; }
         QPushButton[themeChoice="true"]:hover { border-color: @accent; }
         QPushButton[themeChoice="true"]:checked { background: @tint; color: @accent; border-color: @accent; }
+        QWidget#gameBackdrop QPushButton#primary { font-size: 19px; border-radius: 12px; }
         QPushButton#primary { background: #3067d7; border-color: #3067d7; color: white; font-weight: 650; }
         QPushButton#primary:hover { background: #2055c3; }
         QPushButton#primary[tone="bad"] { background: #c44051; border-color: #c44051; }
@@ -182,7 +187,8 @@ void Theme::refresh() {
         QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
         QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
     )";
-    css.replace("@bg", bg).replace("@surface", surface).replace("@field", field).replace("@text", text)
+    css.replace("@glass", dark ? "rgba(26,34,48,214)" : "rgba(255,255,255,218)")
+       .replace("@bg", bg).replace("@surface", surface).replace("@field", field).replace("@text", text)
        .replace("@secondary", secondary).replace("@edge", edge).replace("@accent", accent).replace("@tint", tint)
        .replace("@good", dark ? "#62dcb6" : "#087558").replace("@bad", dark ? "#ff95a0" : "#bf374a")
        .replace("@warn", dark ? "#f2bf73" : "#995708");
@@ -198,7 +204,33 @@ QIcon Theme::icon(const QString& name) {
     p.setRenderHint(QPainter::Antialiasing);
     p.scale(3, 3);
     p.setPen(QPen(QColor("#7791b5"), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    if (name == "settings") {
+    if (name == "tasks") {
+        p.drawLine(12, 3, 12, 15);
+        p.drawLine(7, 10, 12, 15);
+        p.drawLine(17, 10, 12, 15);
+        p.drawLine(3, 16, 3, 20);
+        p.drawLine(3, 20, 21, 20);
+        p.drawLine(21, 20, 21, 16);
+    } else if (name == "logs") {
+        p.drawRoundedRect(QRectF(4, 2.5, 16, 19), 2, 2);
+        for (int y : {8, 12, 16}) p.drawLine(8, y, y == 16 ? 13 : 16, y);
+    } else if (name == "folder") {
+        QPainterPath folder;
+        folder.moveTo(2, 8);
+        folder.lineTo(2, 5);
+        folder.quadTo(2, 4, 4, 4);
+        folder.lineTo(9, 4);
+        folder.lineTo(12, 7);
+        folder.lineTo(20, 7);
+        folder.quadTo(22, 7, 22, 9);
+        folder.lineTo(22, 18);
+        folder.quadTo(22, 20, 20, 20);
+        folder.lineTo(4, 20);
+        folder.quadTo(2, 20, 2, 18);
+        folder.closeSubpath();
+        p.drawPath(folder);
+        p.drawLine(3, 10, 21, 10);
+    } else if (name == "settings") {
         p.drawEllipse(QPointF(12, 12), 3, 3);
         p.drawEllipse(QPointF(12, 12), 7, 7);
         p.translate(12, 12);

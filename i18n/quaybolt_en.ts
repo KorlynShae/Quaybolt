@@ -4,6 +4,18 @@
 <context>
     <name>Text</name>
     <message>
+        <source>←  返回</source>
+        <translation>←  Back</translation>
+    </message>
+    <message>
+        <source>日志</source>
+        <translation>Logs</translation>
+    </message>
+    <message>
+        <source>管理游戏</source>
+        <translation>Manage game</translation>
+    </message>
+    <message>
         <source>＋ 添加组件</source>
         <translation>＋ Add component</translation>
     </message>
@@ -490,8 +502,8 @@
         <translation>. Autosave paused. Saving manually will back up the original file.</translation>
     </message>
     <message>
-        <source>请在「设置 → 兼容组件」中添加或安装 UMU 和 DW-Proton。</source>
-        <translation>Add or install UMU and DW-Proton in Settings → Compatibility.</translation>
+        <source>请在「启动器设置 → 兼容组件」中添加或安装 UMU 和 DW-Proton。</source>
+        <translation>Add or install UMU and DW-Proton in Launcher settings → Compatibility.</translation>
     </message>
     <message>
         <source>栈跃 · Quaybolt</source>
@@ -502,8 +514,8 @@
         <translation>Library</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+        <source>启动器设置</source>
+        <translation>Launcher settings</translation>
     </message>
     <message>
         <source>删除已缓存的补丁和下载断点？游戏文件会保留。</source>
@@ -976,8 +988,8 @@ Download: %6 (%7 bytes)</translation>
         <translation>Components</translation>
     </message>
     <message>
-        <source>请到「设置」选择或安装 UMU 与 DW-Proton，确认路径指向可执行文件或版本目录。</source>
-        <translation>Select or install UMU and DW-Proton in Settings. Check their executable and version paths.</translation>
+        <source>请到「启动器设置」选择或安装 UMU 与 DW-Proton，确认路径指向可执行文件或版本目录。</source>
+        <translation>Select or install UMU and DW-Proton in Launcher settings. Check their executable and version paths.</translation>
     </message>
     <message>
         <source>请确认区服与安装目录匹配，或先在游戏内完成下载与更新。</source>
@@ -988,8 +1000,8 @@ Download: %6 (%7 bytes)</translation>
         <translation>Network</translation>
     </message>
     <message>
-        <source>请在「设置」检查组件下载代理的模式与地址。</source>
-        <translation>Check the component proxy mode and address in Settings.</translation>
+        <source>请在「启动器设置」检查组件下载代理的模式与地址。</source>
+        <translation>Check the component proxy mode and address in Launcher settings.</translation>
     </message>
     <message>
         <source>无法启动</source>

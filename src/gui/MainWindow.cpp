@@ -1,3 +1,4 @@
+#include "GameBackdrop.h"
 #include "Language.h"
 #include "GamePatch.h"
 #include <utility>
@@ -17,6 +18,8 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QMessageBox>
 #include <QLocale>
 #include <QPushButton>
@@ -44,6 +47,30 @@
 
 namespace quaybolt {
 
+class GameContextLabel final : public QLabel {
+public:
+    using QLabel::QLabel;
+    void setContext(const QString& game, const QString& region) {
+        compact_ = region;
+        full_ = region + "   ·   " + game;
+        setToolTip(full_);
+        setAccessibleName(full_);
+        updateLabel();
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QLabel::resizeEvent(event);
+        updateLabel();
+    }
+
+private:
+    void updateLabel() {
+        setText(fontMetrics().horizontalAdvance(full_) <= contentsRect().width() ? full_ : compact_);
+    }
+    QString compact_, full_;
+};
+
 namespace {
 
 QString issueKindText(int kind) {
@@ -67,7 +94,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(process_, &GameProcess::stateChanged, this, [this](GameProcess::State state) {
         if (state == GameProcess::State::Starting) {
             logFilePath_.clear();
-            taskPanel_->showLaunchLog();
+            if (logPanel_->launchLogOpen()) refreshLaunchLog();
         }
         const QString summary = process_->summary();
         if (currentGameId_ == launchGameId_) gamePage_->setLaunchState(state, summary);
@@ -82,7 +109,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         }
     });
     connect(process_, &GameProcess::logWritten, this, [this](const QString& line) {
-        if (!logFilePath_.isEmpty() && logFilePath_ == process_->logPath()) taskPanel_->appendLaunchLog(line);
+        if (!logFilePath_.isEmpty() && logFilePath_ == process_->logPath()) logPanel_->appendLaunchLog(line);
     });
     connect(process_, &GameProcess::finished, this,
             [this](GameProcess::State state, int exitCode, const QString& summary) {
@@ -105,19 +132,95 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     setupUi();
     refreshLibrary();
+    connect(backdrop_, &GameBackdrop::imageAvailable, libraryPage_, &LibraryPage::setArtwork);
+    backdrop_->loadAtStartup(activeLanguage_, settings_.gameProxy);
     if (!warning.isEmpty()) taskPanel_->setStatus(warning + Text::tr("。自动保存已暂停，手动保存设置会备份原文件。"), true);
     else if (!componentAvailable(ComponentKind::Umu, settings_.umu.path) ||
              !componentAvailable(ComponentKind::Proton, settings_.proton.path))
-        taskPanel_->setStatus(Text::tr("请在「设置 → 兼容组件」中添加或安装 UMU 和 DW-Proton。"), true);
+        taskPanel_->setStatus(Text::tr("请在「启动器设置 → 兼容组件」中添加或安装 UMU 和 DW-Proton。"), true);
 }
 
 MainWindow::~MainWindow() {
+    qApp->removeEventFilter(this);
     // 程序直接退出事件循环时可能没有 closeEvent，后台检查仍需回收。
     if (autoThread_) {
         cancelAutoCheck();
         autoThread_->quit();
         autoThread_->wait();
     }
+}
+
+void MainWindow::toggleOverlay(QPushButton* button, QWidget* panel, bool open) {
+    if (!open) {
+        panel->hide();
+        if (panel == overlay_) {
+            qApp->removeEventFilter(this);
+            overlay_ = nullptr;
+            overlayButton_ = nullptr;
+        }
+        return;
+    }
+    if (overlayButton_ && overlayButton_ != button) overlayButton_->setChecked(false);
+    overlay_ = panel;
+    overlayButton_ = button;
+    panel->show();
+    panel->raise();
+    positionOverlay();
+    qApp->installEventFilter(this);
+    if (logPanel_->launchLogOpen()) refreshLaunchLog();
+}
+
+void MainWindow::positionOverlay() {
+    if (!overlay_) return;
+    const QRect page = stack_->geometry();
+    const bool log = overlay_ == logPanel_;
+    const int width = qBound(1, page.width() - 24, log ? 740 : 580);
+    auto* layout = overlay_->layout();
+    const int height = log ? qMin(320, page.height() / 2)
+                           : layout->hasHeightForWidth() ? layout->totalHeightForWidth(width)
+                                                       : overlay_->sizeHint().height();
+    const int right = overlayButton_->mapTo(centralWidget(), overlayButton_->rect().center()).x() + width / 2;
+    overlay_->setGeometry(qMax(12, qMin(right, page.right() - 12) - width),
+                          page.top() + 8, width, height);
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (!overlay_) return QMainWindow::eventFilter(watched, event);
+    if ((event->type() == QEvent::LayoutRequest && watched == overlay_) ||
+        (event->type() == QEvent::Resize && watched == stack_)) {
+        positionOverlay();
+    } else if (event->type() == QEvent::MouseButtonPress) {
+        const auto point = static_cast<QMouseEvent*>(event)->globalPosition().toPoint();
+        if (!overlay_->rect().contains(overlay_->mapFromGlobal(point)) &&
+            !overlayButton_->rect().contains(overlayButton_->mapFromGlobal(point)))
+            overlayButton_->setChecked(false);
+    } else if (event->type() == QEvent::ShortcutOverride && isActiveWindow() &&
+               static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        event->accept();
+        return true;
+    } else if (event->type() == QEvent::KeyPress && isActiveWindow() &&
+               static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        overlayButton_->setChecked(false);
+        return true;
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event) {
+    QMainWindow::resizeEvent(event);
+    updateHeaderActions();
+}
+
+void MainWindow::updateHeaderActions() {
+    const bool compact = width() < 820;
+    QString task = compact ? QString() : Text::tr("任务");
+    if (!taskIndicator_.isEmpty()) {
+        if (!task.isEmpty()) task += "  ";
+        task += taskIndicator_;
+    }
+    tasksButton_->setText(task);
+    logsButton_->setText(compact ? QString() : Text::tr("日志"));
+    settingsButton_->setText(compact ? QString() : Text::tr("启动器设置"));
 }
 
 void MainWindow::setupUi() {
@@ -133,7 +236,7 @@ void MainWindow::setupUi() {
     auto* header = new QFrame(central);
     header->setObjectName("header");
     auto* headerLayout = new QHBoxLayout(header);
-    headerLayout->setContentsMargins(32, 13, 32, 13);
+    headerLayout->setContentsMargins(24, 13, 24, 13);
     headerLayout->setSpacing(8);
     auto* theme = new Theme(this);
     theme->select(settings_.theme);
@@ -148,30 +251,65 @@ void MainWindow::setupUi() {
     wordmark->setObjectName("wordmark");
     wordmark->setVisible(brand->text() != wordmark->text());
     headerLayout->addWidget(wordmark);
-    headerLayout->addSpacing(24);
+    headerLayout->addSpacing(8);
     auto* libraryButton = new QPushButton(Text::tr("游戏库"), header);
-    auto* settingsButton = new QPushButton(Theme::icon("settings"), Text::tr("设置"), header);
-    settingsButton->setObjectName("openSettings");
-    for (auto* button : {libraryButton, settingsButton}) {
+    tasksButton_ = new QPushButton(Theme::icon("tasks"), Text::tr("任务"), header);
+    tasksButton_->setObjectName("openTasks");
+    logsButton_ = new QPushButton(Theme::icon("logs"), Text::tr("日志"), header);
+    logsButton_->setObjectName("openLogs");
+    settingsButton_ = new QPushButton(Theme::icon("settings"), Text::tr("启动器设置"), header);
+    settingsButton_->setObjectName("openSettings");
+    for (auto* button : {libraryButton, tasksButton_, logsButton_, settingsButton_}) {
+        button->setAccessibleName(button->text());
+        button->setToolTip(button->text());
         button->setFlat(true);
         button->setCheckable(true);
         button->setCursor(Qt::PointingHandCursor);
     }
     libraryButton->setChecked(true);
+    libraryButton->setObjectName("openLibrary");
     headerLayout->addWidget(libraryButton);
+    gameContext_ = new GameContextLabel(header);
+    gameContext_->setObjectName("muted");
+    gameContext_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    gameContext_->hide();
+    headerLayout->addWidget(gameContext_, 1);
     headerLayout->addStretch();
-    headerLayout->addWidget(settingsButton);
+    headerLayout->addWidget(tasksButton_);
+    headerLayout->addWidget(logsButton_);
+    headerLayout->addWidget(settingsButton_);
     layout->addWidget(header);
+    taskPanel_ = new TaskPanel(central);
+    // 面板是 central 的浮层，不参与主页面的尺寸分配。
+    connect(taskPanel_, &TaskPanel::summaryChanged, this,
+            [this](const QString& indicator, const QString& detail, bool error) {
+        tasksButton_->setToolTip(detail.toHtmlEscaped());
+        tasksButton_->setAccessibleDescription(detail);
+        Theme::tone(tasksButton_, error ? "bad" : "");
+        if (taskIndicator_ != indicator) {
+            taskIndicator_ = indicator;
+            updateHeaderActions();
+        }
+    });
+    logPanel_ = new LogPanel(central);
+    connect(tasksButton_, &QPushButton::toggled, this, [this](bool open) {
+        toggleOverlay(tasksButton_, taskPanel_, open);
+    });
+    connect(logsButton_, &QPushButton::toggled, this, [this](bool open) {
+        toggleOverlay(logsButton_, logPanel_, open);
+    });
+    connect(logPanel_, &LogPanel::collapseRequested, this, [this] { logsButton_->setChecked(false); });
 
     // 页面
     stack_ = new QStackedWidget(central);
-    connect(stack_, &QStackedWidget::currentChanged, this, [libraryButton, settingsButton](int page) {
+    connect(stack_, &QStackedWidget::currentChanged, this, [this, libraryButton](int page) {
+        gameContext_->setVisible(page == 1);
         libraryButton->setChecked(page != 2);
-        settingsButton->setChecked(page == 2);
+        settingsButton_->setChecked(page == 2);
     });
     auto* navigation = new QButtonGroup(header);
     navigation->addButton(libraryButton);
-    navigation->addButton(settingsButton);
+    navigation->addButton(settingsButton_);
 
     auto* libraryScroll = new QScrollArea(stack_);
     libraryScroll->setWidgetResizable(true);
@@ -179,11 +317,12 @@ void MainWindow::setupUi() {
     libraryScroll->setWidget(libraryPage_);
     libraryScroll->setFrameShape(QFrame::NoFrame);
 
-    auto* gameScroll = new QScrollArea(stack_);
-    gameScroll->setWidgetResizable(true);
-    gamePage_ = new GamePage(gameScroll);
-    gameScroll->setWidget(gamePage_);
-    gameScroll->setFrameShape(QFrame::NoFrame);
+    backdrop_ = new GameBackdrop(stack_);
+    backdrop_->setWidgetResizable(true);
+    gamePage_ = new GamePage(backdrop_);
+    backdrop_->setWidget(gamePage_);
+    gamePage_->setAutoFillBackground(false);
+    backdrop_->setFrameShape(QFrame::NoFrame);
 
     auto* settingsScroll = new QScrollArea(stack_);
     settingsScroll->setWidgetResizable(true);
@@ -192,17 +331,23 @@ void MainWindow::setupUi() {
     settingsScroll->setFrameShape(QFrame::NoFrame);
 
     stack_->addWidget(libraryScroll);
-    stack_->addWidget(gameScroll);
+    stack_->addWidget(backdrop_);
     stack_->addWidget(settingsScroll);
     layout->addWidget(stack_, 1);
 
-    taskPanel_ = new TaskPanel(central);
-    layout->addWidget(taskPanel_);
     setCentralWidget(central);
 
     // 信号
     connect(libraryButton, &QPushButton::clicked, this, &MainWindow::showLibrary);
-    connect(settingsButton, &QPushButton::clicked, this, &MainWindow::showSettings);
+    connect(settingsButton_, &QPushButton::clicked, this, &MainWindow::showSettings);
+    connect(settingsPage_, &SettingsPage::backRequested, this, [this] {
+        if (settingsOrigin_ == 1) {
+            stack_->setCurrentIndex(1);
+            scheduleAutoCheck();
+        } else {
+            showLibrary();
+        }
+    });
     connect(settingsPage_, &SettingsPage::languageSelected, this, [this](const QString& id) {
         settings_.uiLanguage = id;
         saveSettings();
@@ -213,7 +358,6 @@ void MainWindow::setupUi() {
         saveSettings();
     });
     connect(libraryPage_, &LibraryPage::gameActivated, this, &MainWindow::openGame);
-    connect(gamePage_, &GamePage::backRequested, this, &MainWindow::showLibrary);
     connect(gamePage_, &GamePage::contentChanged, this, &MainWindow::writeBackFromPage);
     connect(gamePage_, &GamePage::browseInstallDirRequested, this, [this] { browseInstallDir(false); });
     connect(gamePage_, &GamePage::uninstallRequested, this, &MainWindow::uninstallGame);
@@ -247,9 +391,10 @@ void MainWindow::setupUi() {
     connect(gamePage_, &GamePage::downloadRequested, this, [this] { startGameDownload("game"); });
     connect(gamePage_, &GamePage::manageVoicesRequested, this, &MainWindow::manageVoices);
     connect(gamePage_, &GamePage::installTargetChanged, this, &MainWindow::updateExecutableStatus);
-    connect(taskPanel_, &TaskPanel::launchLogRequested, this, &MainWindow::refreshLaunchLog);
+    connect(taskPanel_, &TaskPanel::logMessage, logPanel_, &LogPanel::appendLog);
+    connect(logPanel_, &LogPanel::launchLogRequested, this, &MainWindow::refreshLaunchLog);
     connect(gamePage_, &GamePage::installTargetChanged, this, [this] {
-        if (taskPanel_->launchLogOpen()) refreshLaunchLog();
+        if (logPanel_->launchLogOpen()) refreshLaunchLog();
     });
     connect(taskPanel_, &TaskPanel::pauseRequested, this, [this](bool paused) {
         if (gameDownloader_) gameDownloader_->setPaused(paused);
@@ -280,6 +425,8 @@ void MainWindow::showLibrary() {
 }
 
 void MainWindow::showSettings() {
+    if (stack_->currentIndex() == 2) return;
+    settingsOrigin_ = stack_->currentIndex();
     writeBackFromPage();
     settingsPage_->setSettings(settings_);
     stack_->setCurrentIndex(2);
@@ -297,7 +444,17 @@ void MainWindow::openGame(const QString& gameId) {
                                                                        : GameProcess::State::Idle,
                               {});
     if (taskKind_ != TaskKind::None) gamePage_->setBusy(true);
+    gamePage_->showConfiguration(false);
+    updateGameContext();
     stack_->setCurrentIndex(1);
+}
+
+void MainWindow::updateGameContext() {
+    const auto* game = findGame(currentGameId_);
+    if (!game) return;
+    const auto region = gamePage_->region();
+    gameContext_->setContext(game->displayName, regionDisplayName(region));
+    backdrop_->select(currentGameId_, region);
 }
 
 GameAction MainWindow::refreshGameAction() {
@@ -375,8 +532,10 @@ void MainWindow::writeBackFromPage() {
     config.gamescope = gamePage_->gamescope();
     config.umuVersion = gamePage_->umuVersion();
     config.protonVersion = gamePage_->protonVersion();
-    if (regionChanged) saveSettings();
-    else saveTimer_->start();
+    if (regionChanged) {
+        updateGameContext();
+        saveSettings();
+    } else saveTimer_->start();
 }
 
 void MainWindow::saveSettings() {
@@ -994,11 +1153,11 @@ void MainWindow::startLaunch() {
     if (!result.ok) {
         QString action = Text::tr("请检查安装路径、前缀与组件设置后重试。");
         if (result.errorStage == Text::tr("组件")) {
-            action = Text::tr("请到「设置」选择或安装 UMU 与 DW-Proton，确认路径指向可执行文件或版本目录。");
+            action = Text::tr("请到「启动器设置」选择或安装 UMU 与 DW-Proton，确认路径指向可执行文件或版本目录。");
         } else if (result.errorStage == Text::tr("安装")) {
             action = Text::tr("请确认区服与安装目录匹配，或先在游戏内完成下载与更新。");
         } else if (result.errorStage == Text::tr("网络")) {
-            action = Text::tr("请在「设置」检查组件下载代理的模式与地址。");
+            action = Text::tr("请在「启动器设置」检查组件下载代理的模式与地址。");
         }
         QMessageBox::warning(this, Text::tr("无法启动"),
                              Text::tr("阶段：%1\n原因：%2\n\n%3")
@@ -1044,14 +1203,20 @@ void MainWindow::refreshLaunchLog() {
     if (process_->isActive() && QFileInfo(process_->logPath()).fileName().startsWith(prefix)) {
         path = process_->logPath();
     } else {
-        const auto files = dir.entryList({prefix + "*.log"}, QDir::Files | QDir::NoSymLinks, QDir::Time);
+        QStringList filters;
+        if (prefix.isEmpty()) {
+            for (const auto& game : games()) filters << game.id + "_*.log";
+        } else {
+            filters << prefix + "*.log";
+        }
+        const auto files = dir.entryList(filters, QDir::Files | QDir::NoSymLinks, QDir::Time);
         if (!files.isEmpty()) path = dir.filePath(files.first());
     }
     if (path == logFilePath_ && !path.isEmpty()) return;
     logFilePath_ = path;
     QFile file(path);
     if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
-        taskPanel_->setLaunchLog({});
+        logPanel_->setLaunchLog({});
         return;
     }
     // 限制历史读取量，避免大体积 Proton 日志阻塞界面。
@@ -1059,7 +1224,7 @@ void MainWindow::refreshLaunchLog() {
     if (file.size() > tail && file.seek(file.size() - tail)) file.readLine(tail);
     QByteArray text = file.read(tail);
     if (text.endsWith('\n')) text.chop(1);
-    taskPanel_->setLaunchLog(QString::fromUtf8(text));
+    logPanel_->setLaunchLog(QString::fromUtf8(text));
 }
 
 void MainWindow::browseInstallDir(bool importMode) {
@@ -1302,7 +1467,7 @@ void MainWindow::appendTaskLog(const QString& line) { taskPanel_->appendLog(line
 
 // 结果回调只请求退出。线程真正结束后才能释放任务槽或启动下一阶段。
 void MainWindow::startWorker(QThread* thread, QObject* worker) {
-    if (taskKind_ == TaskKind::Install || taskKind_ == TaskKind::Download) settingsPage_->setEnabled(false);
+    if (taskKind_ == TaskKind::Install || taskKind_ == TaskKind::Download) settingsPage_->setEditingEnabled(false);
     gamePage_->setBusy(true);
     workerThread_ = thread;
     cancelRequested_ = false;
@@ -1320,7 +1485,7 @@ void MainWindow::startWorker(QThread* thread, QObject* worker) {
 }
 
 void MainWindow::endTask() {
-    settingsPage_->setEnabled(true);
+    settingsPage_->setEditingEnabled(true);
     taskKind_ = TaskKind::None;
     preloading_ = false;
     gamePage_->setPreloading(false);
@@ -1432,8 +1597,9 @@ void MainWindow::runUiSmoke(const QString& outputDir, bool withLaunch) {
     }
     smokeSteps_.push_back([this] {
         gamePage_->setRegion(Region::China);
-        gamePage_->expandAdvanced();
         grabSmoke("05-game-china");
+        gamePage_->showConfiguration(true);
+        gamePage_->expandAdvanced();
         return true;
     });
     if (qEnvironmentVariableIsSet("QUAYBOLT_SMOKE_DOWNLOAD")) {

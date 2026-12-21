@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QFile>
 #include <QLabel>
 #include <QPushButton>
@@ -25,11 +26,13 @@ int main(int argc, char** argv) {
 
     const QString lang = argv[1];
     const QMap<QString, QString> voices{{"zh","zh-cn"}, {"en","en-us"}, {"ja","ja-jp"}, {"ko","ko-kr"}};
-    const QMap<QString, QString> titles{{"zh","设置"}, {"en","Settings"}, {"ja","設定"}, {"ko","설정"}};
+    const QMap<QString, QString> titles{{"zh","启动器设置"}, {"en","Launcher settings"}, {"ja","ランチャー設定"}, {"ko","런처 설정"}};
     if (Settings::startupLanguage() != lang || voiceForLanguage(lang) != voices.value(lang)) return 3;
     Translations translations(lang);
     MainWindow window;
     if (window.findChild<QPushButton*>("openSettings")->text() != titles.value(lang)) return 4;
+    auto* logs = window.findChild<QPushButton*>("openLogs");
+    if (!logs || logs->text().isEmpty() || (lang != "zh" && logs->text() == "日志")) return 20;
     auto* library = window.findChild<LibraryPage*>();
     auto* page = window.findChild<GamePage*>();
     window.resize(640, 720);
@@ -52,6 +55,21 @@ int main(int argc, char** argv) {
     }
     for (const auto& game : games()) {
         library->gameActivated(game.id);
+        app.processEvents();
+        auto* primary = page->findChild<QPushButton*>("primary");
+        auto* config = page->findChild<QPushButton*>("gameSettings");
+        auto* lock = page->findChild<QCheckBox*>("lockCursor");
+        auto* verify = page->findChild<QPushButton*>("verifyFiles");
+        if (!config || !lock || !primary || !verify || !primary->isVisible() ||
+            !config->isVisible() || !lock->isVisible() || verify->isVisible() ||
+            (lang != "zh" && config->text() == "管理游戏")) return 16;
+        const auto play = primary->mapTo(page, QPoint());
+        if (config->mapTo(page, QPoint(config->width(), 0)).x() >= play.x() ||
+            lock->mapTo(page, QPoint(0, lock->height())).y() >= play.y() ||
+            play.x() < page->width()/2 || play.y() < page->height()/2) return 17;
+        config->click();
+        app.processEvents();
+        if (!verify->isVisible() || primary->isVisible() || lock->isVisible()) return 18;
         for (Region region : {Region::China, Region::Global}) {
             page->setRegion(region);
             const auto id = voices.value(lang);
@@ -70,6 +88,9 @@ int main(int argc, char** argv) {
                 if (!initialVoiceForInstall(game, region, root, id).isEmpty() || !file.remove()) return 9;
             }
         }
+        page->findChild<QPushButton*>("closeGameSettings")->click();
+        app.processEvents();
+        if (!primary->isVisible() || verify->isVisible() || page->region() != Region::Global) return 19;
     }
     auto* selector = window.findChild<QComboBox*>("uiLanguage");
     if (!selector || selector->count() != 5 || selector->currentData() != "system") return 10;

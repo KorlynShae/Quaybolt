@@ -14,18 +14,22 @@
 #include "Verify.h"
 #include "VoicePacks.h"
 
+class QPushButton;
 class QStackedWidget;
 class QThread;
 class QTimer;
 
 namespace quaybolt {
 
+class GameContextLabel;
+class GameBackdrop;
 class GamePage;
 class LibraryPage;
 class SettingsPage;
+class LogPanel;
 class TaskPanel;
 
-// 主窗口：游戏库、游戏配置页、设置页与底部任务区。
+// 主窗口：游戏库、游戏配置页、设置页与顶栏任务面板。
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -36,6 +40,8 @@ public:
     void runUiSmoke(const QString& outputDir, bool withLaunch);
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
 private:
@@ -90,8 +96,22 @@ private:
     Settings settings_;
     QStackedWidget* stack_ = nullptr;
     LibraryPage* libraryPage_ = nullptr;
+    void updateGameContext();
+    GameContextLabel* gameContext_ = nullptr;
+    GameBackdrop* backdrop_ = nullptr;
     GamePage* gamePage_ = nullptr;
     SettingsPage* settingsPage_ = nullptr;
+    LogPanel* logPanel_ = nullptr;
+    void positionOverlay();
+    void toggleOverlay(QPushButton* button, QWidget* panel, bool open);
+    QWidget* overlay_ = nullptr;
+    QPushButton* overlayButton_ = nullptr;
+    int settingsOrigin_ = 0;
+    void updateHeaderActions();
+    QPushButton* tasksButton_ = nullptr;
+    QPushButton* logsButton_ = nullptr;
+    QPushButton* settingsButton_ = nullptr;
+    QString taskIndicator_;
     TaskPanel* taskPanel_ = nullptr;
     GameProcess* process_ = nullptr;
 

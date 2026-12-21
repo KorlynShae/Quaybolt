@@ -7,6 +7,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QPlainTextEdit>
+#include <QScrollBar>
+#include <QTextBlock>
 #include <QSpinBox>
 #include "TaskPanel.h"
 #include "Paths.h"
@@ -101,7 +103,7 @@ int main(int argc, char** argv) {
         target->findChild<QPushButton*>("verifyFiles")->menu()->actions().last()->trigger();
         QElapsedTimer timeout;
         timeout.start();
-        while (primary->isVisible() && !primary->isEnabled() && timeout.elapsed() < 3000) {
+        while (!primary->isEnabled() && timeout.elapsed() < 3000) {
             app.processEvents();
             QThread::msleep(2);
         }
@@ -133,12 +135,14 @@ int main(int argc, char** argv) {
     ready->setInstallDir(dir);
     auto* start = ready->findChild<QPushButton*>("primary");
     if (!start->isEnabled() || start->text() != "开始游戏") return 23;
+    ready->findChild<QPushButton*>("gameSettings")->click();
     auto* fallback = ready->findChild<QPushButton*>("fallbackRepair");
     if (!fallback || fallback->isVisible()) return 28;
     verify(ready, start);
     if (!fallback->isVisible() || !fallback->isEnabled() || start->text() != "开始游戏") return 29;
     ready->setInstallDir(temp.filePath("other"));
     if (fallback->isVisible()) return 30;
+    ready->findChild<QPushButton*>("closeGameSettings")->click();
     // 独立页面验证同一按钮的信号分发，不连接实际下载和启动服务。
     GamePage page;
     auto* grab = page.findChild<QCheckBox*>("lockCursor");
@@ -196,12 +200,15 @@ int main(int argc, char** argv) {
     if (preload->isEnabled() || preload->text() != "已预下载" || !button->isEnabled()) return 35;
     page.setGameAction(GameAction::Update, true);
     if (!preload->isHidden() || button->text() != "更新") return 36;
-    // 使用临时进程验证底部日志，不启动真实游戏。
+    // 使用临时进程验证顶栏日志，不启动真实游戏。
     auto* panel = restored.findChild<TaskPanel*>();
-    auto* taskLog = panel->findChild<QPlainTextEdit*>("taskLog");
-    auto* launchLog = panel->findChild<QPlainTextEdit*>("launchLog");
+    auto* logs = restored.findChild<LogPanel*>();
+    auto* toggle = restored.findChild<QPushButton*>("openLogs");
+    if (!logs || !toggle || logs->isVisible()) return 56;
+    auto* taskLog = logs->findChild<QPlainTextEdit*>("taskLog");
+    auto* launchLog = logs->findChild<QPlainTextEdit*>("launchLog");
     auto panelButton = [&](const QString& text) -> QPushButton* {
-        for (auto* b : panel->findChildren<QPushButton*>())
+        for (auto* b : logs->findChildren<QPushButton*>())
             if (b->text() == text) return b;
         return nullptr;
     };
@@ -211,6 +218,8 @@ int main(int argc, char** argv) {
     if (!tasks || !launch || !collapse || !taskLog || !launchLog || collapse->isVisible()) return 37;
     if (!QDir().mkpath(paths::logDir()) ||
         !write(paths::logDir() + "/genshin_global_test.log", "global-history\n")) return 38;
+    toggle->click();
+    if (!taskLog->isVisible() || !toggle->isChecked()) return 57;
     launch->click();
     if (!launchLog->isVisible() || !launchLog->toPlainText().isEmpty() || app.activeModalWidget()) return 39;
     ready->setRegion(Region::Global);
@@ -219,10 +228,30 @@ int main(int argc, char** argv) {
     if (!launchLog->toPlainText().isEmpty()) return 41;
     panel->begin("预下载");
     panel->appendLog("测试补丁 https://user:secret@example.net/file?token=private");
-    TaskPanel reloaded;
+    LogPanel reloaded(nullptr);
     const auto history = reloaded.findChild<QPlainTextEdit*>("taskLog")->toPlainText();
     if (!history.contains("测试补丁") || history.contains("secret") || history.contains("private")) return 51;
     panel->showTransfer(true);
+    panel->setProgress(37);
+    auto* taskToggle = restored.findChild<QPushButton*>("openTasks");
+    if (!taskToggle || !taskToggle->text().contains("37%") || panel->isVisible()) return 64;
+    toggle->click();
+    app.processEvents();
+    const QRect gameArea(ready->mapTo(&restored, QPoint()), ready->size());
+    const auto primaryPosition = start->mapTo(&restored, QPoint());
+    taskToggle->click();
+    app.processEvents();
+    if (gameArea != QRect(ready->mapTo(&restored, QPoint()), ready->size()) ||
+        primaryPosition != start->mapTo(&restored, QPoint()) ||
+        !gameArea.contains(QRect(panel->mapTo(&restored, QPoint()), panel->size()))) return 69;
+    if (!panel->isVisible() || toggle->isChecked() || !panel->findChild<QSpinBox*>()->isVisible()) return 65;
+    panel->setStatus(QString(50000, 'x') + "\nfailed", true);
+    app.processEvents();
+    if (!gameArea.contains(QRect(panel->mapTo(&restored, QPoint()), panel->size())) ||
+        panel->height() > gameArea.height() / 2) return 75;
+    panel->setStatus("3.7 GiB / 10 GiB");
+    toggle->click();
+    if (panel->isVisible() || taskToggle->isChecked()) return 66;
     tasks->click();
     if (!taskLog->isVisible() || launchLog->isVisible()) return 42;
     auto* process = restored.findChild<GameProcess*>();
@@ -233,16 +262,58 @@ int main(int argc, char** argv) {
     plan.gameExecutable = exe;
     QString error;
     if (!process->start(plan, paths::logDir() + "/genshin_china_test.log", &error)) return 43;
-    if (!launchLog->isVisible() || !launch->isChecked() || taskLog->isVisible() ||
-        !launchLog->toPlainText().contains("启动时间") || !panel->findChild<QSpinBox*>()->isVisible()) return 44;
+    if (launchLog->isVisible() || !tasks->isChecked() || !taskLog->isVisible() ||
+        panel->isVisible()) return 44;
+    launch->click();
+    if (!launchLog->isVisible() || !launchLog->toPlainText().contains("启动时间")) return 58;
     collapse->click();
     if (launchLog->isVisible() || collapse->isVisible() || taskLog->isVisible()) return 45;
     if (!process->waitForFinished(3000) || launchLog->isVisible()) return 46;
-    launch->click();
+    if (toggle->isChecked()) return 59;
+    toggle->click();
     if (!launchLog->toPlainText().contains("\nlaunch-test-output\n") ||
         taskLog->toPlainText().contains("launch-test-output") || !launchLog->isVisible()) return 47;
     tasks->click();
     if (!taskLog->toPlainText().contains("预下载") || !taskLog->isVisible() || launchLog->isVisible()) return 48;
+    toggle->click();
+    if (!process->start(plan, paths::logDir() + "/genshin_china_second.log", &error)) return 60;
+    if (logs->isVisible() || toggle->isChecked() || !process->waitForFinished(3000)) return 61;
+    if (logs->isVisible()) return 62;
+    toggle->click();
+    launch->click();
+    if (!launchLog->toPlainText().contains("launch-test-output")) return 63;
+    panel->finish();
+    panel->setStatus("发生错误", true);
+    if (!taskToggle->text().contains("!") || !taskToggle->toolTip().contains("发生错误")) return 67;
+    panel->setStatus("完成");
+    if (taskToggle->text() != "任务") return 68;
+    app.processEvents();
+    const QRect logBox = logs->geometry();
+    if (gameArea != QRect(ready->mapTo(&restored, QPoint()), ready->size()) ||
+        primaryPosition != start->mapTo(&restored, QPoint()) ||
+        !gameArea.contains(QRect(logs->mapTo(&restored, QPoint()), logs->size())) ||
+        logBox.height() > 320) return 70;
+    for (int i = 0; i < 5100; ++i) logs->appendLaunchLog(QString("launch row %1").arg(i));
+    app.processEvents();
+    auto* scroll = launchLog->verticalScrollBar();
+    if (launchLog->blockCount() != 5000 || scroll->maximum() <= 0 ||
+        launchLog->document()->firstBlock().text() != "launch row 100" ||
+        launchLog->document()->lastBlock().text() != "launch row 5099") return 71;
+    scroll->setValue(100);
+    logs->appendLaunchLog("new entry");
+    if (scroll->value() == scroll->maximum()) return 72;
+    tasks->click();
+    for (int i = 0; i < 2100; ++i) logs->appendLog(QString("task row %1").arg(i));
+    logs->appendLog("START" + QString(50000, 'a') + "END");
+    app.processEvents();
+    const auto last = taskLog->document()->lastBlock().text();
+    if (taskLog->blockCount() != 2000 || last.size() > 4100 ||
+        !last.startsWith("START") || !last.endsWith("END") ||
+        taskLog->horizontalScrollBar()->maximum() <= 0 || logs->geometry() != logBox ||
+        primaryPosition != start->mapTo(&restored, QPoint())) return 73;
+    restored.resize(640, 600);
+    app.processEvents();
+    if (logs->height() > ready->height() / 2 || logs->width() > ready->width()) return 74;
     restored.close();
     return 0;
 }

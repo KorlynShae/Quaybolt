@@ -54,6 +54,7 @@ int main(int argc, char** argv) {
     window.show();
     window.findChild<LibraryPage*>()->gameActivated(game.id);
     auto* page = window.findChild<GamePage*>();
+    page->findChild<QPushButton*>("gameSettings")->click();
     auto* button = page->findChild<QPushButton*>("uninstallGame");
     if (!button || !button->isVisible() || !button->isEnabled()) return 7;
     page->setBusy(true);

@@ -1,19 +1,17 @@
 #pragma once
 #include <QWidget>
-#include <QPixmap>
+#include <QImage>
 
 namespace quaybolt {
-
-// 游戏库和详情页共用的横幅。按实际像素密度缓存绘制结果。
 class Scenery : public QWidget {
 public:
-    explicit Scenery(QWidget* parent);
+    explicit Scenery(QWidget* parent) : QWidget(parent) {}
     void setGame(const QString& id);
+    void setImage(const QImage& image);
 protected:
     void paintEvent(QPaintEvent*) override;
 private:
-    QString game_;
     QImage cover_;
-    QPixmap cache_;
+    bool starRail_ = false;
 };
 }

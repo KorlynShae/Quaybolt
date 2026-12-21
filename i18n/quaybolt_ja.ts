@@ -4,6 +4,18 @@
 <context>
     <name>Text</name>
     <message>
+        <source>←  返回</source>
+        <translation>←  戻る</translation>
+    </message>
+    <message>
+        <source>日志</source>
+        <translation>ログ</translation>
+    </message>
+    <message>
+        <source>管理游戏</source>
+        <translation>ゲーム管理</translation>
+    </message>
+    <message>
         <source>＋ 添加组件</source>
         <translation>＋ コンポーネントを追加</translation>
     </message>
@@ -490,8 +502,8 @@
         <translation>。自動保存を停止しました。手動保存時に元のファイルをバックアップします。</translation>
     </message>
     <message>
-        <source>请在「设置 → 兼容组件」中添加或安装 UMU 和 DW-Proton。</source>
-        <translation>設定 → 互換ツールで UMU と DW-Proton を追加またはインストールしてください。</translation>
+        <source>请在「启动器设置 → 兼容组件」中添加或安装 UMU 和 DW-Proton。</source>
+        <translation>ランチャー設定 → 互換ツールで UMU と DW-Proton を追加またはインストールしてください。</translation>
     </message>
     <message>
         <source>栈跃 · Quaybolt</source>
@@ -502,8 +514,8 @@
         <translation>ライブラリ</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>設定</translation>
+        <source>启动器设置</source>
+        <translation>ランチャー設定</translation>
     </message>
     <message>
         <source>删除已缓存的补丁和下载断点？游戏文件会保留。</source>
@@ -976,8 +988,8 @@
         <translation>コンポーネント</translation>
     </message>
     <message>
-        <source>请到「设置」选择或安装 UMU 与 DW-Proton，确认路径指向可执行文件或版本目录。</source>
-        <translation>設定で UMU と DW-Proton を選択またはインストールし、実行ファイルとバージョンのパスを確認してください。</translation>
+        <source>请到「启动器设置」选择或安装 UMU 与 DW-Proton，确认路径指向可执行文件或版本目录。</source>
+        <translation>ランチャー設定で UMU と DW-Proton を選択またはインストールし、実行ファイルとバージョンのパスを確認してください。</translation>
     </message>
     <message>
         <source>请确认区服与安装目录匹配，或先在游戏内完成下载与更新。</source>
@@ -988,8 +1000,8 @@
         <translation>ネットワーク</translation>
     </message>
     <message>
-        <source>请在「设置」检查组件下载代理的模式与地址。</source>
-        <translation>設定でコンポーネントのプロキシとアドレスを確認してください。</translation>
+        <source>请在「启动器设置」检查组件下载代理的模式与地址。</source>
+        <translation>ランチャー設定でコンポーネントのプロキシとアドレスを確認してください。</translation>
     </message>
     <message>
         <source>无法启动</source>

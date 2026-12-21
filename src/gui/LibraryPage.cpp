@@ -73,6 +73,11 @@ void LibraryPage::arrangeCards() {
     cardsContainer_->updateGeometry();
 }
 
+void LibraryPage::setArtwork(const QString& id, const QImage& image) {
+    artwork_.insert(id, image);
+    if (auto* poster = posters_.value(id)) poster->setImage(image);
+}
+
 void LibraryPage::refresh(const Settings& settings) {
     // 重建卡片，数量很小，不需要复杂的增量更新。
     while (QLayoutItem* item = cardsLayout_->takeAt(0)) {
@@ -84,6 +89,7 @@ void LibraryPage::refresh(const Settings& settings) {
         delete item;
     }
 
+    posters_.clear();
     cards_.clear();
     columns_ = 0;
     int installed = 0;
@@ -106,6 +112,9 @@ void LibraryPage::refresh(const Settings& settings) {
         auto* poster = new Scenery(card);
         poster->setFixedSize(posterWidth, posterHeight);
         poster->setGame(game.id);
+        const auto id = officialGameId(game.id, selected);
+        posters_.insert(id, poster);
+        if (artwork_.contains(id)) poster->setImage(artwork_.value(id));
         poster->setAttribute(Qt::WA_TransparentForMouseEvents);
         tile->addWidget(poster);
 

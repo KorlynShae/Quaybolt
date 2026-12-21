@@ -117,8 +117,7 @@ int main(int argc, char** argv) {
         manifest.close();
         game->verifyRequested(false);
         if (!log->toPlainText().contains("pkg_version")) return 24;
-        for (auto* button : check.findChildren<QPushButton*>())
-            if (button->text() == "任务日志") button->click();
+        check.findChild<QPushButton*>("openLogs")->click();
         if (!log->isVisible()) return 25;
         QEventLoop loop;
         bool requested = false;
@@ -164,7 +163,7 @@ int main(int argc, char** argv) {
     const QString path = settings.umu.installRoot + "/1.0/umu-run";
     int phase = 0;
     QObject::connect(&poll, &QTimer::timeout, [&] {
-        if (!page->isEnabled()) return;
+        if (!page->findChild<QLabel*>("umuCurrent")->isEnabled()) return;
         const auto current = Settings::load().umu;
         if (phase == 0 && current.path == path) {
             auto* version = page->findChild<QLabel*>("umuCurrent");

@@ -15,7 +15,7 @@ ubuntu|debian)
     packages=(ca-certificates)
     if [[ $1 == build ]]; then
         packages+=(build-essential cmake pkg-config qt6-base-dev libcurl4-openssl-dev
-            zlib1g-dev libzstd-dev unzip dbus-daemon squashfs-tools curl qt6-wayland)
+            zlib1g-dev libzstd-dev libwebp-dev unzip dbus-daemon squashfs-tools curl qt6-wayland)
     fi
     apt-get install -y --no-install-recommends "${packages[@]}"
     ;;
@@ -27,7 +27,7 @@ fedora)
         exit
     fi
     if [[ $1 == build ]]; then
-        dnf -y --setopt=install_weak_deps=False install gcc-c++ cmake make pkgconf-pkg-config qt6-qtbase-devel libcurl-devel zlib-devel libzstd-devel rpm-build tar unzip dbus-daemon
+        dnf -y --setopt=install_weak_deps=False install gcc-c++ cmake make pkgconf-pkg-config qt6-qtbase-devel libcurl-devel zlib-devel libzstd-devel libwebp-devel rpm-build tar unzip dbus-daemon
     fi
     ;;
 arch)
@@ -38,7 +38,7 @@ arch)
         exit
     fi
     if [[ $1 == build ]]; then
-        pacman -Syu --needed --noconfirm base-devel cmake qt6-base curl zlib zstd tar unzip
+        pacman -Syu --needed --noconfirm base-devel cmake qt6-base curl zlib zstd libwebp tar unzip
         useradd -m builder
     fi
     ;;

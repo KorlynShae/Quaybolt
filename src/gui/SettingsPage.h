@@ -20,6 +20,7 @@ class SettingsPage : public QWidget {
 public:
     explicit SettingsPage(QWidget* parent = nullptr);
 
+    void setEditingEnabled(bool enabled);
     void setSettings(const Settings& settings);
     void setLibraryRoot(const QString& path);
     // 把界面内容写回设置对象（不落盘）。
@@ -28,6 +29,7 @@ public:
     void markClean() { dirty_ = false; }
 
 signals:
+    void backRequested();
     void languageSelected(const QString& id);
     void themeSelected(const QString& id);
     void saveRequested();
@@ -40,6 +42,8 @@ signals:
     void installRecommendedRequested(quaybolt::ComponentKind kind);
 
 private:
+    QWidget* body_ = nullptr;
+    QPushButton* save_ = nullptr;
     QLineEdit* libraryRoot_ = nullptr;
     QSpinBox* shaderCache_ = nullptr;
     QComboBox* language_ = nullptr;

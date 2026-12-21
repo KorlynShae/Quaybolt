@@ -52,7 +52,7 @@ Install the following dependencies on Linux. For libraries, choose your distribu
 | Compilation | A C compiler and a C++ compiler with C++20 support |
 | Build tools | CMake 3.20 or later, GNU Make, pkg-config |
 | Desktop interface | Qt 6.4 or later with Core, Widgets, and Network |
-| Downloads and decompression | libcurl, zlib, libzstd |
+| Downloads and decompression | libcurl, zlib, libzstd, libwebp |
 
 You also need the Qt platform plugin for your desktop session (Wayland or XCB). Quaybolt uses `tar` and `unzip` to install compatibility components.
 
@@ -70,7 +70,7 @@ To start Quaybolt again, run `./build/quaybolt` from the same folder.
 
 ### 1. Install compatibility components
 
-Quaybolt uses UMU and DW-Proton to run games. Open **Settings** in the upper-right corner. Under **Compatibility**, select **UMU** and then **DW-Proton**. For each component, click **Install** next to the recommended version. Once both components have a **Current version**, return to the library.
+Quaybolt uses UMU and DW-Proton to run games. Open **Launcher settings** in the upper-right corner. Under **Compatibility**, select **UMU** and then **DW-Proton**. For each component, click **Install** next to the recommended version. Once both components have a **Current version**, return to the library.
 
 ![UMU settings with the Install button beside the recommended version](docs/images/en/components.png)
 
@@ -78,15 +78,15 @@ If you already have these components, choose **Add component → Add existing…
 
 ### 2. Choose a game and region
 
-Click **Library** at the top. Each cover shows the installation status for China and Global in the lower-left corner. Blue highlights the last region you selected. Click anywhere on the game card, then check the region in the dropdown on the left.
+Click **Library** at the top. Each cover shows the installation status for China and Global in the lower-left corner. Blue highlights the last region you selected. Click the game card to see the selected region in the top bar. Change it in **Manage game** at the bottom right. Click **Back** or press Esc to return.
 
 ![Honkai: Star Rail with China selected in the region dropdown](docs/images/en/region.png)
 
 ### 3. Download or import a game
 
-![Genshin Impact with the Download button, install folder, and Import game button](docs/images/en/game.png)
+![Genshin Impact settings showing the install folder and Import game button](docs/images/en/game.png)
 
-- **New installation** — Keep the default folder or click **Browse…** to choose an empty folder for the game. Click **Download**, then review the voice pack, download size, and disk space before confirming.
+- **New installation** — In **Manage game**, keep the default folder or click **Browse…** to choose an empty folder for the game. Return to the game page and click **Download**, then review the voice pack, download size, and disk space before confirming.
 - **Existing installation** — Click **Import game** and select the folder that directly contains the game executable.
 
 <details>
@@ -108,9 +108,10 @@ Quaybolt follows your system language by default and supports Simplified Chinese
 
 When the game is ready, **Download** changes to **Play**. If you see **Update** or **Repair**, click it and wait for the task to finish before starting the game.
 
-- **Download updates early** — When available, click **Preload** next to **Play**. You can keep playing during the download. After release, click **Update** to reuse the downloaded files.
-- **Check game files** — Under **Installation and version**, choose **Verify files → Verify game files (recommended)**. If Quaybolt finds missing or damaged files, click **Repair**.
-- **Check the logs** — For download or verification problems, open **Task log** at the bottom of the window. If the game fails to start or exits unexpectedly, open **Launch log**.
+- **Download updates early** — When available, click **Preload** in **Manage game**. You can keep playing during the download. After release, click **Update** to reuse the downloaded files.
+- **Check game files** — Under **Manage game → Installation and version**, choose **Verify files → Verify game files (recommended)**. If Quaybolt finds missing or damaged files, click **Repair**.
+- **Manage tasks** — Open the floating **Task** panel from the top bar to check progress, pause or resume a download, set a speed limit, or cancel.
+- **Check the logs** — Open **Logs** in the top bar to switch between **Task log** and **Launch log**. The floating panel lets you scroll through up to 2,000 recent task log lines and 5,000 launch log lines. Starting a game leaves the panel as you set it.
 
 ## Reporting issues
 

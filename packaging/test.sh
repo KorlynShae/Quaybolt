@@ -35,7 +35,7 @@ else
     ldd /usr/bin/quaybolt >/tmp/libs
     if grep 'not found' /tmp/libs; then exit 1; fi
 fi
-export LANG=C.UTF-8 HOME=/tmp/guest QT_QPA_PLATFORM=offscreen QUAYBOLT_SMOKE_SKIP_VERIFY=1
+export LANG=C.UTF-8 HOME=/tmp/guest QT_QPA_PLATFORM=offscreen QUAYBOLT_SMOKE_SKIP_VERIFY=1 QUAYBOLT_OFFLINE_BACKGROUNDS=1
 mkdir -p "$HOME"
 timeout 65 "${cmd[@]}" --ui-smoke /shots
 for page in 01-library 05-game-china 06-version 07-settings; do

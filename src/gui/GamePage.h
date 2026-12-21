@@ -43,6 +43,7 @@ public:
     void setVoicePacks(const QString& summary);
     void setVersionStatus(const QString& text, bool ok);
     void expandAdvanced();
+    void showConfiguration(bool visible);
     void setInstallDir(const QString& dir);
     void setPrefix(const QString& prefix);
     void setExecutableStatus(const QString& text, bool ok);
@@ -59,7 +60,6 @@ public:
     void appendStatus(const QString& text);
 
 signals:
-    void backRequested();
     void launchRequested();
     void stopRequested();
     void verifyRequested(bool official);
@@ -89,7 +89,9 @@ private:
     QString gameId_;
     const GameDescriptor* game_ = nullptr;
 
-    class Scenery* cover_ = nullptr;
+    QWidget* configuration_ = nullptr;
+    QWidget* launcher_ = nullptr;
+    QPushButton* configure_ = nullptr;
     QLabel* title_ = nullptr;
     QBoxLayout* regionStatus_ = nullptr;
     QComboBox* regionBox_ = nullptr;

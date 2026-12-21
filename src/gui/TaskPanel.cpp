@@ -15,16 +15,38 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSpinBox>
+#include <QScrollBar>
 #include <QLocale>
 #include <QVBoxLayout>
 
 namespace quaybolt {
 
+namespace {
+// 只限制界面文本，保留文件中的原始输出。避免一条无换行输出占用大量内存。
+QString displayText(const QString& text) {
+    constexpr int limit = 4096;
+    if (text.size() <= limit) return text;
+    QStringList lines = text.split('\n');
+    for (auto& line : lines) {
+        if (line.size() > limit) line = line.left(limit / 2 - 2) + " … " + line.right(limit / 2 - 1);
+    }
+    return lines.join('\n');
+}
+
+void appendEntry(QPlainTextEdit* view, const QString& text) {
+    auto* bar = view->verticalScrollBar();
+    const bool atEnd = bar->value() == bar->maximum();
+    view->appendPlainText(displayText(text));
+    if (atEnd) bar->setValue(bar->maximum());
+}
+}
+
 TaskPanel::TaskPanel(QWidget* parent) : QWidget(parent) {
     setObjectName("taskPanel");
+    hide();
     setAttribute(Qt::WA_StyledBackground);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(32, 8, 32, 8);
+    layout->setContentsMargins(18, 14, 18, 14);
     layout->setSpacing(6);
 
     auto* header = new QHBoxLayout;
@@ -34,22 +56,16 @@ TaskPanel::TaskPanel(QWidget* parent) : QWidget(parent) {
     title_->setFont(titleFont);
     status_ = new QLabel(Text::tr("空闲"), this);
     status_->setObjectName("taskStatus");
+    status_->setTextFormat(Qt::PlainText);
     status_->setWordWrap(true);
+    status_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    status_->setMaximumHeight(3 * status_->fontMetrics().lineSpacing() + 6);
     cancel_ = new QPushButton(Text::tr("取消"), this);
     cancel_->setEnabled(false);
     cancel_->setVisible(false);
     header->addWidget(title_);
     header->addSpacing(8);
     header->addWidget(status_, 1);
-    taskButton_ = new QPushButton(Text::tr("任务日志"), this);
-    launchButton_ = new QPushButton(Text::tr("启动日志"), this);
-    collapse_ = new QPushButton(Text::tr("收起"), this);
-    collapse_->setAccessibleName(Text::tr("收起日志"));
-    for (auto* button : {taskButton_, launchButton_, collapse_}) {
-        button->setFlat(true);
-        button->setCheckable(button != collapse_);
-        header->addWidget(button);
-    }
     header->addWidget(cancel_);
     layout->addLayout(header);
 
@@ -64,6 +80,7 @@ TaskPanel::TaskPanel(QWidget* parent) : QWidget(parent) {
     auto* controls = new QHBoxLayout(transfer_);
     controls->setContentsMargins(0, 0, 0, 0);
     speed_ = new QLabel(transfer_);
+    speed_->setWordWrap(true);
     limit_ = new QSpinBox(transfer_);
     limit_->setRange(0, 1048576);
     limit_->setSuffix(" KiB/s");
@@ -81,11 +98,34 @@ TaskPanel::TaskPanel(QWidget* parent) : QWidget(parent) {
     connect(pause_, &QPushButton::toggled, this, [this](bool paused) {
         pause_->setText(paused ? Text::tr("继续") : Text::tr("暂停"));
         speed_->setText(paused ? Text::tr("已暂停") : Text::tr("正在计算速度…"));
+        updateSummary();
         emit pauseRequested(paused);
     });
 
+    connect(cancel_, &QPushButton::clicked, this, &TaskPanel::cancelRequested);
+}
+
+LogPanel::LogPanel(QWidget* parent) : QWidget(parent) {
+    setObjectName("logPanel");
+    setAttribute(Qt::WA_StyledBackground);
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(14, 10, 14, 14);
+    layout->setSpacing(6);
+    auto* header = new QHBoxLayout;
+    layout->addLayout(header);
+    taskButton_ = new QPushButton(Text::tr("任务日志"), this);
+    launchButton_ = new QPushButton(Text::tr("启动日志"), this);
+    auto* collapse = new QPushButton(Text::tr("收起"), this);
+    collapse->setAccessibleName(Text::tr("收起日志"));
+    for (auto* button : {taskButton_, launchButton_, collapse}) {
+        button->setFlat(true);
+        button->setCheckable(button != collapse);
+        button->setCursor(Qt::PointingHandCursor);
+        if (button == collapse) header->addStretch();
+        header->addWidget(button);
+    }
     logs_ = new QStackedWidget(this);
-    logs_->setFixedHeight(164);
+    logs_->setObjectName("logViews");
     layout->addWidget(logs_);
     log_ = new QPlainTextEdit(logs_);
     log_->setObjectName("taskLog");
@@ -96,52 +136,53 @@ TaskPanel::TaskPanel(QWidget* parent) : QWidget(parent) {
             history.seek(history.size() - 256 * 1024);
             history.readLine();
         }
-        log_->setPlainText(QString::fromUtf8(history.readAll()).trimmed());
+        log_->setPlainText(displayText(QString::fromUtf8(history.readAll()).trimmed()));
         log_->moveCursor(QTextCursor::End);
     }
     log_->setPlaceholderText(Text::tr("暂无任务日志。下载、校验等任务的记录会显示在这里。"));
     launchLog_ = new QPlainTextEdit(logs_);
     launchLog_->setObjectName("launchLog");
-    launchLog_->setMaximumBlockCount(20000);
+    launchLog_->setMaximumBlockCount(5000);
     launchLog_->setPlaceholderText(Text::tr("暂无启动日志。启动游戏后，运行记录会显示在这里。"));
     for (auto* view : {log_, launchLog_}) {
         view->setReadOnly(true);
+        view->setLineWrapMode(QPlainTextEdit::NoWrap);
+        view->setMinimumSize(0, 0);
         logs_->addWidget(view);
     }
-    selectLog(nullptr);
+    selectLog(log_);
+    hide();
     connect(taskButton_, &QPushButton::clicked, this, [this] { selectLog(log_); });
-    connect(launchButton_, &QPushButton::clicked, this, &TaskPanel::showLaunchLog);
-    connect(collapse_, &QPushButton::clicked, this, [this] { selectLog(nullptr); });
-    connect(cancel_, &QPushButton::clicked, this, &TaskPanel::cancelRequested);
+    connect(launchButton_, &QPushButton::clicked, this, [this] { selectLog(launchLog_); });
+    connect(collapse, &QPushButton::clicked, this, &LogPanel::collapseRequested);
 }
 
-void TaskPanel::selectLog(QPlainTextEdit* view) {
+void LogPanel::selectLog(QPlainTextEdit* view) {
     taskButton_->setChecked(view == log_);
     launchButton_->setChecked(view == launchLog_);
-    collapse_->setVisible(view != nullptr);
-    if (view) logs_->setCurrentWidget(view);
-    logs_->setVisible(view != nullptr);
+    logs_->setCurrentWidget(view);
+    if (view == launchLog_) emit launchLogRequested();
 }
 
-bool TaskPanel::launchLogOpen() const { return launchButton_->isChecked(); }
+bool LogPanel::launchLogOpen() const { return !isHidden() && launchButton_->isChecked(); }
 
-void TaskPanel::showLaunchLog() {
-    selectLog(launchLog_);
-    emit launchLogRequested();
-}
-
-void TaskPanel::setLaunchLog(const QString& text) {
-    launchLog_->setPlainText(text);
+void LogPanel::setLaunchLog(const QString& text) {
+    launchLog_->setPlainText(displayText(text));
     launchLog_->moveCursor(QTextCursor::End);
 }
 
-void TaskPanel::appendLaunchLog(const QString& line) {
-    launchLog_->appendPlainText(line);
+void LogPanel::appendLaunchLog(const QString& line) {
+    appendEntry(launchLog_, line);
+}
+
+void LogPanel::appendLog(const QString& entry) {
+    appendEntry(log_, entry);
 }
 
 void TaskPanel::begin(const QString& title, bool indeterminate) {
     title_->setText(title);
     appendLog("—— " + title + " ——");
+    status_->setToolTip({});
     status_->setText(Text::tr("准备中…"));
     Theme::tone(status_, "quiet");
     progress_->setVisible(true);
@@ -153,16 +194,35 @@ void TaskPanel::begin(const QString& title, bool indeterminate) {
     }
     cancel_->setVisible(true);
     cancel_->setEnabled(true);
+    updateSummary();
 }
 
 void TaskPanel::setProgress(int percent) {
+    const int value = qBound(0, percent, 100);
+    if (progress_->maximum() != 0 && value == progress_->value()) return;
     if (progress_->maximum() == 0) progress_->setRange(0, 100);
-    progress_->setValue(qBound(0, percent, 100));
+    progress_->setValue(value);
+    updateSummary();
 }
 
 void TaskPanel::setStatus(const QString& text, bool error) {
-    status_->setText(text);
+    const auto summary = text.simplified();
+    status_->setText(status_->fontMetrics().elidedText(summary, Qt::ElideMiddle, 520));
+    status_->setToolTip(summary.left(512));
     Theme::tone(status_, error ? "bad" : "quiet");
+    updateSummary();
+}
+
+void TaskPanel::updateSummary() {
+    const bool error = status_->property("tone") == "bad";
+    QString indicator;
+    if (error) indicator = "!";
+    else if (!progress_->isHidden()) {
+        if (pause_->isChecked()) indicator = "Ⅱ";
+        else if (!progress_->maximum()) indicator = "…";
+        else indicator = QString::number(progress_->value()) + "%";
+    }
+    emit summaryChanged(indicator, title_->text() + " · " + status_->text(), error);
 }
 
 void TaskPanel::appendLog(const QString& line) {
@@ -171,7 +231,7 @@ void TaskPanel::appendLog(const QString& line) {
     QString safe = line;
     safe.replace(credentials, "\\1***@").replace(query, "\\1?…");
     const QString entry = QString("[%1] %2").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"), safe);
-    log_->appendPlainText(entry);
+    emit logMessage(entry);
     if (paths::ensureDir(paths::logDir()).isEmpty()) return;
     const auto path = paths::logDir() + "/tasks.log";
     QFileInfo info(path);
@@ -206,6 +266,7 @@ void TaskPanel::finish() {
     progress_->setVisible(false);
     cancel_->setVisible(false);
     cancel_->setEnabled(false);
+    updateSummary();
 }
 
 void TaskPanel::setCancelEnabled(bool enabled) { cancel_->setEnabled(enabled); }

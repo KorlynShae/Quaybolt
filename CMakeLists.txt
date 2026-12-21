@@ -17,6 +17,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Widgets Network)
 find_package(CURL REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
+pkg_check_modules(WEBP REQUIRED IMPORTED_TARGET libwebp)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
 
 # 核心逻辑：目录、配置、启动链、校验、下载。不依赖 Widgets，命令行与界面共用。
@@ -60,6 +61,7 @@ target_link_libraries(quaybolt-selftest PRIVATE quaybolt_core)
 
 # 桌面界面。
 add_library(quaybolt_gui STATIC
+    src/gui/GameBackdrop.cpp
     src/gui/MainWindow.cpp
     src/gui/LibraryPage.cpp
     src/gui/Theme.cpp
@@ -71,7 +73,7 @@ add_library(quaybolt_gui STATIC
     src/gui/TaskPanel.cpp
 )
 target_include_directories(quaybolt_gui PUBLIC src/gui)
-target_link_libraries(quaybolt_gui PUBLIC quaybolt_core Qt6::Widgets)
+target_link_libraries(quaybolt_gui PUBLIC quaybolt_core Qt6::Widgets PRIVATE PkgConfig::WEBP)
 file(GLOB covers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/covers/*.png")
 if(covers)
     qt_add_resources(quaybolt_gui covers PREFIX "/covers" BASE assets/covers FILES ${covers})
@@ -147,4 +149,10 @@ if(BUILD_TESTING)
     target_link_libraries(quaybolt-gui-test PRIVATE quaybolt_gui)
     add_test(NAME component-install-and-close COMMAND quaybolt-gui-test)
     set_tests_properties(component-install-and-close PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    add_executable(quaybolt-backdrop-test tests/backdrop.cpp)
+    target_link_libraries(quaybolt-backdrop-test PRIVATE quaybolt_gui PkgConfig::WEBP)
+    add_test(NAME game-backdrop COMMAND quaybolt-backdrop-test)
+    set_tests_properties(game-backdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 10)
+    set_property(TEST game-backdrop game-uninstall game-maintenance component-install-and-close appearance language-zh language-en language-ja language-ko
+        APPEND PROPERTY ENVIRONMENT "QUAYBOLT_OFFLINE_BACKGROUNDS=1")
 endif()

@@ -3,7 +3,8 @@
 #include "ComponentRegistry.h"
 #include "Paths.h"
 #include "Theme.h"
-#include "Scenery.h"
+#include <QFrame>
+#include <QShortcut>
 
 #include <QCheckBox>
 #include <QPainter>
@@ -90,25 +91,62 @@ private:
 }  // namespace
 
 GamePage::GamePage(QWidget* parent) : QWidget(parent) {
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(32, 10, 32, 10);
-    // 内容超出视口时出现滚动条，而不是压缩控件。
-    layout->setSizeConstraint(QLayout::SetMinimumSize);
-    layout->setSpacing(10);
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSizeConstraint(QLayout::SetMinimumSize);
+    launcher_ = new QWidget(this);
+    root->addWidget(launcher_);
+    auto* launch = new QVBoxLayout(launcher_);
+    launch->setContentsMargins(24, 20, 32, 30);
+    launch->setSpacing(10);
+    launch->addStretch();
 
-    cover_ = new Scenery(this);
-    cover_->setFixedHeight(100);
-    auto* header = new QVBoxLayout(cover_);
-    header->setContentsMargins(20, 6, 20, 6);
-    auto* back = new QPushButton(Text::tr("←   游戏库"), cover_);
-    back->setObjectName("back");
-    title_ = new QLabel(cover_);
-    title_->setObjectName("coverTitle");
-    header->addStretch();
-    header->addWidget(back, 0, Qt::AlignLeft);
-    header->addWidget(title_, 0, Qt::AlignLeft);
-    header->addStretch();
-    layout->addWidget(cover_);
+    auto* cursor = new QFrame(launcher_);
+    cursor->setObjectName("cursorPlate");
+    auto* cursorLayout = new QHBoxLayout(cursor);
+    cursorLayout->setContentsMargins(10, 2, 10, 2);
+    gamescopeBox_ = new CursorSwitch(cursor);
+    gamescopeBox_->setObjectName("lockCursor");
+    cursorLayout->addWidget(gamescopeBox_);
+    launch->addWidget(cursor, 0, Qt::AlignRight);
+
+    auto* controls = new QHBoxLayout;
+    controls->setSpacing(12);
+    controls->addStretch();
+    configure_ = new QPushButton(Theme::icon("folder"), Text::tr("管理游戏"), launcher_);
+    configure_->setObjectName("gameSettings");
+    configure_->setIconSize(QSize(20, 20));
+    configure_->setMinimumSize(132, 54);
+    primaryButton_ = new QPushButton(launcher_);
+    primaryButton_->setObjectName("primary");
+    primaryButton_->setMinimumSize(206, 54);
+    for (auto* button : {configure_, primaryButton_}) {
+        button->setCursor(Qt::PointingHandCursor);
+        controls->addWidget(button);
+    }
+    launch->addLayout(controls);
+
+    configuration_ = new QFrame(this);
+    configuration_->setObjectName("gameConfiguration");
+    root->addWidget(configuration_);
+    auto* layout = new QVBoxLayout(configuration_);
+    layout->setContentsMargins(32, 20, 32, 24);
+    layout->setSpacing(14);
+    auto* header = new QHBoxLayout;
+    title_ = new QLabel(configuration_);
+    title_->setObjectName("heading");
+    auto* close = new QPushButton(Text::tr("←  返回"), configuration_);
+    close->setObjectName("closeGameSettings");
+    close->setCursor(Qt::PointingHandCursor);
+    header->addWidget(close);
+    header->addSpacing(6);
+    header->addWidget(title_, 1);
+    layout->addLayout(header);
+    connect(configure_, &QPushButton::clicked, this, [this] { showConfiguration(true); });
+    connect(close, &QPushButton::clicked, this, [this] { showConfiguration(false); });
+    auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), configuration_);
+    escape->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(escape, &QShortcut::activated, this, [this] { showConfiguration(false); });
 
     auto* actionGroup = new QGroupBox(this);
     actionGroup->setObjectName("actions");
@@ -117,9 +155,6 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     regionBox_->addItem(Text::tr("国服"), "china");
     regionBox_->addItem(Text::tr("国际服"), "global");
     regionBox_->setAccessibleName(Text::tr("区服"));
-    primaryButton_ = new QPushButton(actionGroup);
-    primaryButton_->setObjectName("primary");
-    primaryButton_->setMinimumSize(144, 42);
     executableStatus_ = new QLabel(actionGroup);
     executableStatus_->setWordWrap(true);
     launchStatus_ = new QLabel(Text::tr("未启动"), actionGroup);
@@ -130,15 +165,10 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     regionStatus_->addWidget(executableStatus_, 1);
     regionStatus_->addWidget(launchStatus_, 1);
     buttons->addLayout(regionStatus_, 1);
-    gamescopeBox_ = new CursorSwitch(actionGroup);
-    gamescopeBox_->setObjectName("lockCursor");
-    buttons->addWidget(gamescopeBox_);
-    buttons->addSpacing(6);
     preloadButton_ = new QPushButton(actionGroup);
     preloadButton_->setObjectName("predownload");
     connect(preloadButton_, &QPushButton::clicked, this, &GamePage::preloadRequested);
     buttons->addWidget(preloadButton_);
-    buttons->addWidget(primaryButton_);
     layout->addWidget(actionGroup);
 
     auto* mainGroup = new QGroupBox(Text::tr("安装与版本"), this);
@@ -240,7 +270,7 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     layout->addWidget(advanced);
     layout->addStretch();
 
-    connect(back, &QPushButton::clicked, this, &GamePage::backRequested);
+    configuration_->hide();
     connect(primaryButton_, &QPushButton::clicked, this, [this] {
         if (lastState_ == GameProcess::State::Starting || lastState_ == GameProcess::State::Running)
             emit stopRequested();
@@ -292,28 +322,30 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     connect(protonVersionBox_, &QComboBox::currentIndexChanged, markChanged);
 }
 
+void GamePage::showConfiguration(bool visible) {
+    configuration_->setVisible(visible);
+    launcher_->setVisible(!visible);
+    if (visible) regionBox_->setFocus();
+    else configure_->setFocus();
+}
+
 void GamePage::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
-    // 给区服、状态和预下载按钮同时留出空间，避免状态逐字换行。
-    const int extra = std::max(0, regionBox_->sizeHint().width() - 105)
-                    + std::max(0, gamescopeBox_->sizeHint().width() - 116)
-                    + std::max(0, fontMetrics().horizontalAdvance(Text::tr("继续预下载")) - 70);
-    const bool compact = event->size().width() < 710 + extra;
+    const bool compact = event->size().width() < 720;
     regionStatus_->setDirection(compact ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     regionStatus_->setSpacing(compact ? 4 : 14);
-    primaryButton_->setMinimumWidth(compact ? 112 : 144);
     const int margin = compact ? 16 : 32;
-    layout()->setContentsMargins(margin, 10, margin, 10);
+    configuration_->layout()->setContentsMargins(margin, 20, margin, 24);
+    launcher_->layout()->setContentsMargins(margin, 16, margin, compact ? 16 : 30);
 }
 
 void GamePage::setGame(const GameDescriptor& game, const Settings& settings) {
     game_ = &game;
     gameId_ = game.id;
     updating_ = true;
-    title_->setText(game.displayName);
+    title_->setText(game.displayName + "  ·  " + Text::tr("管理游戏"));
 
     const GameConfig* config = settings.findGameConfig(game.id);
-    cover_->setGame(game.id);
     setComponentVersions(settings, config);
     pendingRegions_ = config != nullptr ? config->regions : QMap<QString, RegionConfig>{};
     for (const Region region : {Region::China, Region::Global}) {
@@ -497,6 +529,7 @@ void GamePage::setPrefix(const QString& prefix) {
 
 void GamePage::setExecutableStatus(const QString& text, bool ok) {
     executableStatus_->setText(text);
+    if (!executableStatus_->isHidden()) primaryButton_->setToolTip(text);
     Theme::tone(executableStatus_, ok ? "good" : action_ == GameAction::Download ? "quiet" :
                 action_ == GameAction::Update ? "warn" : "bad");
 }
@@ -583,6 +616,7 @@ void GamePage::setBusy(bool busy) {
                                                          action_ == GameAction::Ready);
     executableStatus_->setVisible(!showProcess);
     launchStatus_->setVisible(showProcess);
+    primaryButton_->setToolTip(showProcess ? launchStatus_->text() : executableStatus_->text());
     primaryButton_->setText(stopping ? Text::tr("停止中…") : active ? Text::tr("停止") : actionName());
     preloadButton_->setVisible(!upcoming_.isEmpty() && action_ == GameAction::Ready && !busy && !launchBlocked_);
     clearPreload_->setVisible(cached_ && !busy);

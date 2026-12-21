@@ -14,6 +14,7 @@
 #include <QStackedWidget>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QShortcut>
 #include <QPainter>
 
 #include "Paths.h"
@@ -69,11 +70,21 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget(parent) {
     layout->setSizeConstraint(QLayout::SetMinimumSize);
     layout->setSpacing(12);
 
-    auto* title = new QLabel(Text::tr("设置"), this);
+    auto* title = new QLabel(Text::tr("启动器设置"), this);
     title->setObjectName("heading");
     auto* heading = new QHBoxLayout;
+    auto* back = new QPushButton(Text::tr("←  返回"), this);
+    back->setObjectName("backFromSettings");
+    back->setCursor(Qt::PointingHandCursor);
+    heading->addWidget(back);
+    heading->addSpacing(6);
     heading->addWidget(title, 1);
+    connect(back, &QPushButton::clicked, this, &SettingsPage::backRequested);
+    auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    escape->setContext(Qt::WindowShortcut);
+    connect(escape, &QShortcut::activated, this, &SettingsPage::backRequested);
     auto* save = new QPushButton(Text::tr("保存设置"), this);
+    save_ = save;
     save->setObjectName("primary");
     save->setMinimumWidth(115);
     auto savePolicy = save->sizePolicy();
@@ -82,9 +93,11 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget(parent) {
     heading->addWidget(save);
     layout->addLayout(heading);
 
-    auto* body = new QHBoxLayout;
+    body_ = new QWidget(this);
+    auto* body = new QHBoxLayout(body_);
+    body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(22);
-    layout->addLayout(body, 1);
+    layout->addWidget(body_, 1);
     auto* sidebar = new QFrame(this);
     sidebar->setObjectName("settingsSidebar");
     sidebar->setMinimumWidth(150);
@@ -290,6 +303,11 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget(parent) {
     connect(componentProxyMode_, &QComboBox::currentIndexChanged, this, markDirty);
     connect(gameProxyMode_, &QComboBox::currentIndexChanged, this, markDirty);
 
+}
+
+void SettingsPage::setEditingEnabled(bool enabled) {
+    body_->setEnabled(enabled);
+    save_->setEnabled(enabled);
 }
 
 void SettingsPage::setSettings(const Settings& settings) {

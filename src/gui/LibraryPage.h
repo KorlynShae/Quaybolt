@@ -16,6 +16,7 @@ class LibraryPage : public QWidget {
 public:
     explicit LibraryPage(QWidget* parent = nullptr);
 
+    void setArtwork(const QString& id, const QImage& image);
     void refresh(const Settings& settings);
 
 signals:
@@ -29,6 +30,8 @@ private:
     QWidget* cardsContainer_ = nullptr;
     QGridLayout* cardsLayout_ = nullptr;
     QList<QWidget*> cards_;
+    QMap<QString, QImage> artwork_;
+    QMap<QString, class Scenery*> posters_;
     int columns_ = 0;
     void arrangeCards();
 };

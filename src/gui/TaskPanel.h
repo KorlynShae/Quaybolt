@@ -11,7 +11,7 @@ class QPushButton;
 
 namespace quaybolt {
 
-// 底部任务区：进度、状态、日志与取消按钮。所有耗时操作都通过它汇总展示。
+// 顶栏任务面板：进度、状态与传输控制。所有耗时操作都通过它汇总展示。
 class TaskPanel : public QWidget {
     Q_OBJECT
 public:
@@ -21,10 +21,6 @@ public:
     void setProgress(int percent);
     void setStatus(const QString& text, bool error = false);
     void appendLog(const QString& line);
-    void showLaunchLog();
-    bool launchLogOpen() const;
-    void setLaunchLog(const QString& text);
-    void appendLaunchLog(const QString& line);
     void finish();
     void showTransfer(bool visible);
     void transferStats(qint64 rate, qint64 seconds, bool paused);
@@ -32,12 +28,14 @@ public:
     void setCancelEnabled(bool enabled);
 
 signals:
-    void launchLogRequested();
+    void summaryChanged(const QString& indicator, const QString& detail, bool error);
+    void logMessage(const QString& line);
     void cancelRequested();
     void pauseRequested(bool paused);
     void limitChanged(qint64 bytesPerSecond);
 
 private:
+    void updateSummary();
     QWidget* transfer_ = nullptr;
     QPushButton* pause_ = nullptr;
     QSpinBox* limit_ = nullptr;
@@ -45,13 +43,29 @@ private:
     QLabel* title_ = nullptr;
     QLabel* status_ = nullptr;
     QProgressBar* progress_ = nullptr;
+    QPushButton* cancel_ = nullptr;
+};
+
+// 顶栏下方的日志面板只由用户打开，不随任务或启动状态自动切换。
+class LogPanel : public QWidget {
+    Q_OBJECT
+public:
+    explicit LogPanel(QWidget* parent);
+    void appendLog(const QString& line);
+    bool launchLogOpen() const;
+    void setLaunchLog(const QString& text);
+    void appendLaunchLog(const QString& line);
+
+signals:
+    void launchLogRequested();
+    void collapseRequested();
+
+private:
     void selectLog(QPlainTextEdit* view);
     QStackedWidget* logs_ = nullptr;
     QPushButton* taskButton_ = nullptr;
     QPushButton* launchButton_ = nullptr;
-    QPushButton* collapse_ = nullptr;
     QPlainTextEdit* launchLog_ = nullptr;
-    QPushButton* cancel_ = nullptr;
     QPlainTextEdit* log_ = nullptr;
 };
 
