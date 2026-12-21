@@ -176,8 +176,12 @@ int main(int argc, char** argv) {
         open->click();
         back->click();
         if (!game->findChild<QPushButton*>("primary")->isVisible()) return 40;
-        w.findChild<QPushButton*>("openLibrary")->click();
+        auto* libraryBack = game->findChild<QPushButton*>("backToLibrary");
+        if (!libraryBack || !libraryBack->isVisible() || libraryBack->text() != gameBack->text() ||
+            libraryBack->mapTo(game, QPoint()).x() > 32 || libraryBack->mapTo(game, QPoint()).y() > 20) return 41;
+        libraryBack->click();
         app.processEvents();
+        if (!library->isVisible() || libraryBack->isVisible()) return 42;
         bool selected = false;
         for (auto* tile : library->findChildren<QPushButton*>("gameCard")) {
             if (!tile->isVisible() || !tile->accessibleName().contains(findGame("hsr")->displayName)) continue;

@@ -113,7 +113,9 @@ void Theme::refresh() {
         QFrame#cursorPlate { background: @glass; border: 1px solid @edge; border-radius: 17px; }
         QFrame#header QPushButton { padding: 7px 10px; }
         QPushButton#gameSettings { font-size: 15px; font-weight: 600; border-radius: 12px; }
-        QPushButton#closeGameSettings, QPushButton#backFromSettings { padding: 7px 12px; }
+        QPushButton#closeGameSettings, QPushButton#backFromSettings, QPushButton#backToLibrary { padding: 7px 12px; }
+        QPushButton#backToLibrary { background: @glass; }
+        QPushButton#backToLibrary:hover { background: @tint; }
         QWidget#logPanel, QWidget#taskPanel { border: 1px solid @edge; border-radius: 12px; }
         QFrame#header, QWidget#logPanel, QWidget#taskPanel { background: @surface; }
         QFrame#header { border-bottom: 1px solid @edge; }

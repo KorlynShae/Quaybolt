@@ -358,6 +358,7 @@ void MainWindow::setupUi() {
         saveSettings();
     });
     connect(libraryPage_, &LibraryPage::gameActivated, this, &MainWindow::openGame);
+    connect(gamePage_, &GamePage::backRequested, this, &MainWindow::showLibrary);
     connect(gamePage_, &GamePage::contentChanged, this, &MainWindow::writeBackFromPage);
     connect(gamePage_, &GamePage::browseInstallDirRequested, this, [this] { browseInstallDir(false); });
     connect(gamePage_, &GamePage::uninstallRequested, this, &MainWindow::uninstallGame);

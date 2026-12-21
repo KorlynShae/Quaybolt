@@ -97,8 +97,14 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     launcher_ = new QWidget(this);
     root->addWidget(launcher_);
     auto* launch = new QVBoxLayout(launcher_);
-    launch->setContentsMargins(24, 20, 32, 30);
+    launch->setContentsMargins(24, 20, 32, 46);
     launch->setSpacing(10);
+    auto* back = new QPushButton(Text::tr("←  返回"), launcher_);
+    back->setObjectName("backToLibrary");
+    back->setCursor(Qt::PointingHandCursor);
+    back->setToolTip(Text::tr("游戏库"));
+    launch->addWidget(back, 0, Qt::AlignLeft);
+    connect(back, &QPushButton::clicked, this, &GamePage::backRequested);
     launch->addStretch();
 
     auto* cursor = new QFrame(launcher_);
@@ -144,6 +150,8 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     layout->addLayout(header);
     connect(configure_, &QPushButton::clicked, this, [this] { showConfiguration(true); });
     connect(close, &QPushButton::clicked, this, [this] { showConfiguration(false); });
+    auto* backToLibrary = new QShortcut(QKeySequence(Qt::Key_Escape), launcher_);
+    connect(backToLibrary, &QShortcut::activated, this, &GamePage::backRequested);
     auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), configuration_);
     escape->setContext(Qt::WidgetWithChildrenShortcut);
     connect(escape, &QShortcut::activated, this, [this] { showConfiguration(false); });
@@ -336,7 +344,7 @@ void GamePage::resizeEvent(QResizeEvent* event) {
     regionStatus_->setSpacing(compact ? 4 : 14);
     const int margin = compact ? 16 : 32;
     configuration_->layout()->setContentsMargins(margin, 20, margin, 24);
-    launcher_->layout()->setContentsMargins(margin, 16, margin, compact ? 16 : 30);
+    launcher_->layout()->setContentsMargins(margin, 20, margin, compact ? 32 : 46);
 }
 
 void GamePage::setGame(const GameDescriptor& game, const Settings& settings) {

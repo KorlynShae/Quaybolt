@@ -60,6 +60,7 @@ public:
     void appendStatus(const QString& text);
 
 signals:
+    void backRequested();
     void launchRequested();
     void stopRequested();
     void verifyRequested(bool official);

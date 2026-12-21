@@ -29,7 +29,7 @@ QImage decode(const QByteArray& bytes) {
 
 QString catalog(Region region, const QString& language) {
     const bool cn = region == Region::China;
-    return QString("https://%1/hyp/hyp-connect/api/getAllGameBasicInfo?launcher_id=%2&language=%3")
+    return QString("https://%1/hyp/hyp-connect/api/getGames?launcher_id=%2&language=%3")
         .arg(cn ? "hyp-api.mihoyo.com" : "sg-hyp-api.hoyoverse.com",
              cn ? "jGHBHlcOq1" : "VYTpXlbWo8", cn ? QString("zh-cn") : voiceForLanguage(language));
 }
@@ -38,25 +38,17 @@ QString catalog(Region region, const QString& language) {
 QString GameBackdrop::imageUrl(const QByteArray& response, const QString& id) {
     const auto root = QJsonDocument::fromJson(response).object();
     if (id.isEmpty() || root["retcode"].toInt(-1) != 0) return {};
-    const auto games = root["data"].toObject()["game_info_list"].toArray();
+    const auto games = root["data"].toObject()["games"].toArray();
     for (const auto& entry : games) {
         const auto game = entry.toObject();
-        if (game["game"].toObject()["id"].toString() != id) continue;
-        QString fallback;
-        for (const auto& item : game["backgrounds"].toArray()) {
-            const auto poster = item.toObject();
-            const auto url = poster["background"].toObject()["url"].toString();
-            const QUrl parsed(url, QUrl::StrictMode);
-            if (url.size() > 2048 || !parsed.isValid() || parsed.scheme() != "https" ||
-                !parsed.userInfo().isEmpty() || parsed.port(443) != 443) continue;
-            const auto host = parsed.host();
-            if (host != "launcher-webstatic.mihoyo.com" && host != "launcher-webstatic.hoyoverse.com" &&
-                host != "fastcdn.hoyoverse.com") continue;
-            // 视频条目的标题可能独立于底图，优先使用已带标题的静态海报。
-            if (poster["type"].toString() != "BACKGROUND_TYPE_VIDEO") return url;
-            if (fallback.isEmpty()) fallback = url;
-        }
-        return fallback;
+        if (game["id"].toString() != id) continue;
+        const auto url = game["display"].toObject()["background"].toObject()["url"].toString();
+        const QUrl parsed(url, QUrl::StrictMode);
+        if (url.size() > 2048 || !parsed.isValid() || parsed.scheme() != "https" ||
+            !parsed.userInfo().isEmpty() || parsed.port(443) != 443) return {};
+        const auto host = parsed.host();
+        if (host == "launcher-webstatic.mihoyo.com" || host == "launcher-webstatic.hoyoverse.com" ||
+            host == "fastcdn.hoyoverse.com") return url;
     }
     return {};
 }
@@ -94,7 +86,7 @@ void GameBackdrop::loadAtStartup(const QString& language, const ProxySetting& pr
 
 void GameBackdrop::loadRegion(Region region, const QString& api, const ProxySetting& proxy) {
     const auto root = paths::cacheDir() + "/backgrounds/";
-    const auto suffix = "/" + regionId(region) + ".cache";
+    const auto suffix = "/" + regionId(region) + ".scene.cache";
     QMap<QString, QString> previous;
     // 优先展示所有已有图片，网络请求慢时也能立即进入游戏页。
     for (const auto& game : games()) {
@@ -153,9 +145,7 @@ void GameBackdrop::paintEvent(QPaintEvent*) {
         return;
     }
     QRectF crop(QPointF(), QSizeF(area.size()).scaled(image.size(), Qt::KeepAspectRatio));
-    // 官方海报左上角是游戏标识和版本标题，缩放时保留安全边距。
-    crop.moveLeft(qMin((image.width() - crop.width()) / 2, image.width() * 0.06));
-    crop.moveTop(qMin((image.height() - crop.height()) / 2, image.height() * 0.05));
+    crop.moveCenter(QRectF(image.rect()).center());
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(QRectF(area), image, crop);
 }

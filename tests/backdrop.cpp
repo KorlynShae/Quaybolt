@@ -16,21 +16,15 @@ int main(int argc, char** argv) {
     if (!root.isValid()) return 1;
     qputenv("XDG_CACHE_HOME", root.path().toUtf8());
     const QByteArray url = "https://fastcdn.hoyoverse.com/scene.webp";
-    const QByteArray data = R"({"retcode":0,"data":{"game_info_list":[{"game":{"id":"a"},"backgrounds":[)"
-                            R"({"type":"BACKGROUND_TYPE_UNSPECIFIED","background":{"url":")"
-                            + url + R"("}}]}]}})";
-    const auto video = QByteArray(data).replace("UNSPECIFIED", "VIDEO").replace("scene", "still");
-    const auto mixed = QByteArray(data).replace(R"("backgrounds":[)",
-        R"("backgrounds":[{"type":"BACKGROUND_TYPE_VIDEO","background":{"url":"https://fastcdn.hoyoverse.com/still.webp"}},)");
-    if (GameBackdrop::imageUrl(mixed, "a") != url ||
-        GameBackdrop::imageUrl(video, "a") != "https://fastcdn.hoyoverse.com/still.webp") return 8;
+    const QByteArray data = R"({"retcode":0,"data":{"games":[{"id":"a","display":{"background":{"url":")"
+                            + url + R"("}}}]}})";
     if (GameBackdrop::imageUrl(data, "a") != url || !GameBackdrop::imageUrl(data, "b").isEmpty() ||
         !GameBackdrop::imageUrl(QByteArray(data).replace("https:", "http:"), "a").isEmpty() ||
         !GameBackdrop::imageUrl(QByteArray(data).replace(".com/", ".com.invalid/"), "a").isEmpty()) return 2;
     const auto dir = paths::cacheDir() + "/backgrounds/hsr/";
     if (!QDir().mkpath(dir)) return 3;
     auto cache = [&](Region region, const QByteArray& image) {
-        QFile file(dir + regionId(region) + ".cache");
+        QFile file(dir + regionId(region) + ".scene.cache");
         return file.open(QIODevice::WriteOnly) && file.write(url + '\n' + image) == url.size()+1+image.size();
     };
     const uint8_t red[] = {255,0,0};

@@ -27,8 +27,6 @@ void Scenery::paintEvent(QPaintEvent*) {
     } else {
         QRectF crop(QPointF(), QSizeF(size()).scaled(cover_.size(), Qt::KeepAspectRatio));
         crop.moveCenter(QRectF(cover_.rect()).center());
-        // 横版海报的标题在左侧，竖版卡片取右侧人物，避免露出半截标题。
-        if (cover_.width() > cover_.height()) crop.moveLeft(qMin(cover_.width() * 0.46, cover_.width() - crop.width()));
         p.drawImage(QRectF(rect()), cover_, crop);
     }
     QLinearGradient shade(0, 0, 0, height());
