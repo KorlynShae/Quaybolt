@@ -2,6 +2,7 @@
 #include "SettingsPage.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -152,6 +153,10 @@ SettingsPage::SettingsPage(QWidget* parent) : QWidget(parent) {
     umu_ = componentPage(ComponentKind::Umu);
     proton_ = componentPage(ComponentKind::Proton);
     menu->addStretch();
+    auto* version = new QLabel("Quaybolt v" + QCoreApplication::applicationVersion(), sidebar);
+    version->setObjectName("muted");
+    version->setAlignment(Qt::AlignCenter);
+    menu->addWidget(version);
     connect(navigation, &QButtonGroup::idClicked, pages, &QStackedWidget::setCurrentIndex);
     connect(navigation, &QButtonGroup::idClicked, this, [navigation, save](int index) {
         const auto name = navigation->button(index)->objectName();

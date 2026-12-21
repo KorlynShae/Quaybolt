@@ -1,5 +1,7 @@
 #include "Translations.h"
 #include <QApplication>
+#include <cstdio>
+#include <string_view>
 #include <QStyleFactory>
 #include <QTimer>
 
@@ -9,6 +11,10 @@
 #include "Verify.h"
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--version") {
+        std::puts("Quaybolt " QUAYBOLT_VERSION);
+        return 0;
+    }
     // Keep bundled libraries private to the launcher. UMU and system tools
     // must inherit the desktop session's original library search path.
     if (qEnvironmentVariableIsSet("QUAYBOLT_APPIMAGE_LD")) {
@@ -18,6 +24,7 @@ int main(int argc, char** argv) {
         qunsetenv("QUAYBOLT_APPIMAGE_LD");
     }
     QApplication app(argc, argv);
+    QApplication::setApplicationVersion(QUAYBOLT_VERSION);
     QApplication::setApplicationName("Quaybolt");
     quaybolt::Translations translations(quaybolt::Settings::startupLanguage());
     QApplication::setApplicationDisplayName(quaybolt::Text::tr("栈跃"));

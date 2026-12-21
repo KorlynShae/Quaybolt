@@ -4,9 +4,13 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-version="${1:-0.1.0}"
+version=$(<"$root/VERSION")
+if (( $# > 1 )) || [[ ${1:-$version} != "$version" ]]; then
+    echo "Version must match VERSION ($version)" >&2
+    exit 2
+fi
 build="$root/build"
-[[ $version =~ ^[0-9]+(\.[0-9]+){2}([-+][a-zA-Z0-9.-]+)?$ ]] || exit 2
+[[ $version =~ ^[0-9]+(\.[0-9]+){2}$ ]] || exit 2
 mkdir -p "$build/release"
 stage=$(mktemp -d "$build/release/$version.XXXXXXXX")
 

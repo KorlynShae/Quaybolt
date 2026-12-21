@@ -19,7 +19,7 @@ work=$(mktemp -d "$root/build/packages/$kind.XXXXXXXX")
 mkdir -p "$work/out"
 # Only pass release inputs to the compiler, never the repository or local builds.
 mkdir "$work/src"
-cp -rp CMakeLists.txt LICENSE CHANGELOG.md README.md README.en.md src assets i18n tests third_party packaging "$work/src/"
+cp -rp VERSION CMakeLists.txt LICENSE CHANGELOG.md README.md README.en.md src assets i18n tests third_party packaging "$work/src/"
 mkdir "$work/src/docs"
 cp -rp docs/images "$work/src/docs/"
 mounts=(-v "$work/src:/src:ro" -v "quaybolt-build-$tag:/build")
@@ -59,7 +59,7 @@ for image in "${targets[@]}"; do
     build_image tester "$image" "quaybolt-test:$test_tag"
     mkdir -p "$work/$test_tag"
     docker run --rm -v "$work/out:/packages:ro" -v "$work/$test_tag:/shots" \
-        -v "$root/packaging/test.sh:/test.sh:ro" "quaybolt-test:$test_tag" bash /test.sh "/packages/$file"
+        -v "$root/packaging/test.sh:/test.sh:ro" "quaybolt-test:$test_tag" bash /test.sh "/packages/$file" "$(<"$work/src/VERSION")"
 done
 mv "$work/out/$file" dist/
 (cd dist && sha256sum "$file" > "$file.sha256")

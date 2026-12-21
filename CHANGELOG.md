@@ -4,6 +4,13 @@
 
 ## 简体中文
 
+### 未发布
+
+- 游戏主页显示官方无文字背景，启动时检查更新，离线时使用本地缓存。
+- 游戏管理和启动器设置分开显示。游戏主页左上角可返回游戏库，也可以按 Esc 逐级返回。
+- 任务和日志可从顶栏展开，浮层不会挤压游戏页面。启动游戏时不再自动打开日志。
+- 启动器设置中显示版本号，也可运行 `quaybolt --version` 查看。
+
 ### 0.1.0（预发布，2026-12-19）
 
 首个测试版本，面向 x86_64 Linux 桌面。
@@ -32,6 +39,13 @@
 - 容器测试验证了启动器界面和安装流程，尚未在每个发行版上完成游戏登录和跨版本更新验证。
 
 ## English
+
+### Unreleased
+
+- Game pages load official text-free backgrounds, check for new artwork at startup and reuse cached images offline.
+- Game management and launcher settings have separate pages. Use the top-left Back button to return to the library or Esc to go back one level.
+- Task and log panels open over the game page from the top bar. Starting a game no longer opens the log panel automatically.
+- View the launcher version in settings or run `quaybolt --version`.
 
 ### 0.1.0 (Pre-release, 2026-12-19)
 

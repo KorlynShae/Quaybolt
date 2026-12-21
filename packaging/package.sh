@@ -5,6 +5,7 @@ cd /tmp
 DESTDIR=/stage cmake --install /build --strip
 version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' /build/CMakeCache.txt)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ $version == "$(< /src/VERSION)" ]]
 dir=/src/packaging
 maintainer='KorlynShae <326976793+KorlynShae@users.noreply.github.com>'
 case "$1" in

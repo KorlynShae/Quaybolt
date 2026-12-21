@@ -7,7 +7,11 @@ case ${1:-all} in
         for target in ubuntu debian arch fedora appimage; do
             "./packaging/$target.sh"
         done
-        (cd dist && sha256sum -c ./*.sha256 && cat ./*.sha256 > SHA256SUMS)
+        version=$(<VERSION)
+        cd dist
+        sums=(quaybolt_"${version}"_*.deb.sha256 quaybolt-"$version"-*.{rpm,pkg.tar.zst}.sha256 Quaybolt-"$version"-*.AppImage.sha256)
+        sha256sum -c "${sums[@]}"
+        cat "${sums[@]}" > SHA256SUMS
         ;;
     ubuntu|debian|arch|fedora|appimage)
         target=$1
