@@ -26,24 +26,24 @@
 
 从 [GitHub Releases](https://github.com/KorlynShae/Quaybolt/releases) 下载适合你系统的 **x86_64** 安装包，按下表安装。若只有源码，请跳到[从源码构建](#从源码构建)。
 
-在安装包所在目录打开终端，只执行与你的系统对应的命令。以下文件名以 0.2.1 为例。
+在安装包所在目录打开终端，只执行与你的系统对应的命令。以下文件名以 0.3.0 为例。
 
 | 系统 | 安装命令 |
 | --- | --- |
-| Ubuntu 24.04 | `sudo apt install ./quaybolt_0.2.1_ubuntu24.04_amd64.deb` |
-| Ubuntu 26.04 | `sudo apt install ./quaybolt_0.2.1_ubuntu26.04_amd64.deb` |
-| Debian 13 | `sudo apt install ./quaybolt_0.2.1_debian13_amd64.deb` |
-| Arch Linux | `sudo pacman -U ./quaybolt-0.2.1-1-x86_64.pkg.tar.zst` |
-| Fedora 44 | `sudo dnf install ./quaybolt-0.2.1-1.fc44.x86_64.rpm` |
+| Ubuntu 24.04 | `sudo apt install ./quaybolt_0.3.0_ubuntu24.04_amd64.deb` |
+| Ubuntu 26.04 | `sudo apt install ./quaybolt_0.3.0_ubuntu26.04_amd64.deb` |
+| Debian 13 | `sudo apt install ./quaybolt_0.3.0_debian13_amd64.deb` |
+| Arch Linux | `sudo pacman -U ./quaybolt-0.3.0-1-x86_64.pkg.tar.zst` |
+| Fedora 44 | `sudo dnf install ./quaybolt-0.3.0-1.fc44.x86_64.rpm` |
 
 安装完成后，从应用菜单打开 **栈跃**，或在终端运行 `quaybolt`。如果使用 **AppImage**，直接运行以下命令。
 
 ```bash
-chmod +x Quaybolt-0.2.1-x86_64.AppImage
-./Quaybolt-0.2.1-x86_64.AppImage
+chmod +x Quaybolt-0.3.0-x86_64.AppImage
+./Quaybolt-0.3.0-x86_64.AppImage
 ```
 
-如果系统缺少 FUSE，可运行 `./Quaybolt-0.2.1-x86_64.AppImage --appimage-extract-and-run`。使用安装包或 AppImage 均无需 Docker。
+如果系统缺少 FUSE，可运行 `./Quaybolt-0.3.0-x86_64.AppImage --appimage-extract-and-run`。使用安装包或 AppImage 均无需 Docker。
 
 ### 从源码构建
 

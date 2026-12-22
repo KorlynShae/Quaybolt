@@ -6,6 +6,8 @@
 
 ### 未发布
 
+### 0.3.0（预发布，2026-12-22）
+
 - 支持同时运行两款游戏，后台维护另一款游戏时也可以游玩。启动日志按游戏和区服切换，启动与停止不再覆盖下载进度。
 - 预下载按钮移至游戏主页「管理游戏」左侧，下载完成后显示「已完成」。
 - 修复预下载开放后反复提示更新的问题。点击更新即可同步本体和已安装的语音包，无需再次确认。
@@ -54,6 +56,8 @@
 ## English
 
 ### Unreleased
+
+### 0.3.0 (Pre-release, 2026-12-22)
 
 - Run both games at once or play one during maintenance on the other. Launch logs follow each game and region independently of download progress.
 - Moved Preload to the left of Manage game on the game page and added a Completed state.

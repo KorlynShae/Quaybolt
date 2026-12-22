@@ -26,24 +26,24 @@ Quaybolt supports Genshin Impact and Honkai: Star Rail in both China and Global 
 
 Download the **x86_64** package for your distribution from [GitHub Releases](https://github.com/KorlynShae/Quaybolt/releases) and follow the instructions below. If you have the source code, skip to [Build from source](#build-from-source).
 
-Open a terminal in the folder containing the package and run only the command for your system. These examples use version 0.2.1.
+Open a terminal in the folder containing the package and run only the command for your system. These examples use version 0.3.0.
 
 | Distribution | Install command |
 | --- | --- |
-| Ubuntu 24.04 | `sudo apt install ./quaybolt_0.2.1_ubuntu24.04_amd64.deb` |
-| Ubuntu 26.04 | `sudo apt install ./quaybolt_0.2.1_ubuntu26.04_amd64.deb` |
-| Debian 13 | `sudo apt install ./quaybolt_0.2.1_debian13_amd64.deb` |
-| Arch Linux | `sudo pacman -U ./quaybolt-0.2.1-1-x86_64.pkg.tar.zst` |
-| Fedora 44 | `sudo dnf install ./quaybolt-0.2.1-1.fc44.x86_64.rpm` |
+| Ubuntu 24.04 | `sudo apt install ./quaybolt_0.3.0_ubuntu24.04_amd64.deb` |
+| Ubuntu 26.04 | `sudo apt install ./quaybolt_0.3.0_ubuntu26.04_amd64.deb` |
+| Debian 13 | `sudo apt install ./quaybolt_0.3.0_debian13_amd64.deb` |
+| Arch Linux | `sudo pacman -U ./quaybolt-0.3.0-1-x86_64.pkg.tar.zst` |
+| Fedora 44 | `sudo dnf install ./quaybolt-0.3.0-1.fc44.x86_64.rpm` |
 
 After installation, open **Quaybolt** from the application menu or run `quaybolt` in a terminal. For the **AppImage**, run the following commands instead.
 
 ```bash
-chmod +x Quaybolt-0.2.1-x86_64.AppImage
-./Quaybolt-0.2.1-x86_64.AppImage
+chmod +x Quaybolt-0.3.0-x86_64.AppImage
+./Quaybolt-0.3.0-x86_64.AppImage
 ```
 
-If FUSE is unavailable, run `./Quaybolt-0.2.1-x86_64.AppImage --appimage-extract-and-run`. Neither the native packages nor the AppImage require Docker.
+If FUSE is unavailable, run `./Quaybolt-0.3.0-x86_64.AppImage --appimage-extract-and-run`. Neither the native packages nor the AppImage require Docker.
 
 ### Build from source
 
