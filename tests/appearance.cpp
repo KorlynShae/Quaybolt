@@ -113,6 +113,8 @@ int main(int argc, char** argv) {
         open->click();
         auto* cache = settings->findChild<QSpinBox*>("shaderCacheGiB");
         if (!cache || !cache->isVisible() || cache->value() != 10) return 32;
+        const auto newRoot = data.filePath("new-library/games");
+        settings->setLibraryRoot(newRoot);
         cache->setValue(16);
         if (!settings->hasUnsavedEdits()) return 33;
         settings->saveRequested();
@@ -124,6 +126,8 @@ int main(int argc, char** argv) {
         components->click();
         if (!versions->isVisible() || components->x() != colors->x() || components->y() <= colors->y()) return 20;
         const auto root = Settings::load().libraryRoot;
+        if (root != newRoot || Settings::load().game("hsr").regions["global"].installDir !=
+            newRoot + "/Honkai_Star_Rail/global") return 43;
         const auto draft = data.filePath("draft");
         settings->setLibraryRoot(draft);
         colors->click();
@@ -191,6 +195,13 @@ int main(int argc, char** argv) {
         if (!selected) return 12;
         w.close();
     }
+    auto stale = Settings::load();
+    const auto installed = stale.libraryRoot + "/Genshin_Impact/china";
+    QFile installedExe(installed + "/YuanShen.exe");
+    if (!installedExe.open(QIODevice::WriteOnly) || installedExe.write("sample") != 6) return 44;
+    installedExe.close();
+    stale.game("genshin").regions["china"].installDir = data.filePath("missing");
+    if (!stale.save()) return 45;
     MainWindow restored;
     if (restored.findChild<QSpinBox*>("shaderCacheGiB")->value() != 16) return 35;
     if (!restored.findChild<QPushButton*>("theme-dark")->isChecked()) return 15;
@@ -198,6 +209,7 @@ int main(int argc, char** argv) {
     if (restored.findChild<GamePage*>()->region() != Region::Global) return 16;
     restored.findChild<LibraryPage*>()->gameActivated("genshin");
     if (restored.findChild<GamePage*>()->region() != Region::China) return 17;
+    if (restored.findChild<GamePage*>()->installDir() != installed) return 46;
     restored.findChild<QPushButton*>("theme-system")->click();
     return Settings::load().theme == "system" ? 0 : 17;
 }

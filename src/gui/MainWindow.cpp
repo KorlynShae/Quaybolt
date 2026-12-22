@@ -88,6 +88,7 @@ QString issueKindText(int kind) {
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     QString warning;
     settings_ = Settings::load(&warning);
+    discoverLibraryGames(settings_);
     activeLanguage_ = resolveLanguage(settings_.uiLanguage);
 
     process_ = new GameProcess(this);
@@ -1306,7 +1307,9 @@ void MainWindow::saveSettingsPage() {
     }
 
     QString error;
-    if (!prepareLibrary(candidate.libraryRoot, candidate, &error)) {
+    const auto selectedRoot = candidate.libraryRoot;
+    candidate.libraryRoot = settings_.libraryRoot;
+    if (!prepareLibrary(selectedRoot, candidate, &error)) {
         taskPanel_->setStatus(error, true);
         return;
     }

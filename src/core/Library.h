@@ -13,6 +13,9 @@ bool isDedicatedGameDirectory(const Settings& settings, const GameDescriptor& ga
 bool clearInstallationData(const GameDescriptor& game, Region region,
                            const QString& cache, const QString& index);
 
+// 仅检查各区服的标准目录，不创建目录或移动游戏文件。
+void discoverLibraryGames(Settings& settings);
+
 // 按文档建立或复用游戏库结构：
 //   <root>/<英文游戏名>/<china|global>
 // 选中目录名已经是 games 时直接作为根目录，不再嵌套一层。

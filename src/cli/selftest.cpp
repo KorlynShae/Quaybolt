@@ -525,6 +525,31 @@ void testLibrary() {
            direct.game("hsr").regions["global"].installDir == dir.filePath("new/games/Honkai_Star_Rail/global"),
            "仅迁移默认路径，保留旧库中的导入路径");
 
+    const auto hsr = direct.libraryRoot + "/Honkai_Star_Rail/china";
+    const auto genshin = direct.libraryRoot + "/Genshin_Impact/china";
+    writeFile(custom + "/.version", "old");
+    writeFile(hsr + "/StarRail.exe", "installed");
+    writeFile(genshin + "/YuanShen.exe", "installed");
+    auto& imported = direct.game("genshin").regions["china"];
+    imported.installDir = dir.filePath("manual");
+    writeFile(imported.installDir + "/YuanShen.exe", "installed");
+    direct.game("hsr").regions["china"].language = "ja-jp";
+    discoverLibraryGames(direct);
+    expect(direct.game("hsr").regions["china"].installDir == hsr &&
+           direct.game("hsr").regions["china"].language == "ja-jp" &&
+           QFileInfo::exists(custom + "/.version"), "自动找回游戏，保留旧文件和语音设置");
+    expect(direct.game("genshin").regions["china"].installDir == dir.filePath("manual"),
+           "优先保留有效的导入目录");
+    direct.game("hsr").regions["china"].installDir = custom;
+    expect(prepareLibrary(direct.libraryRoot, direct, &error) &&
+           direct.game("hsr").regions["china"].installDir == hsr, "保存同一游戏库时重新识别");
+    const auto global = direct.libraryRoot + "/Genshin_Impact/global";
+    direct.game("genshin").regions["global"].installDir = custom;
+    writeFile(global + "/YuanShen.exe", "wrong region");
+    writeFile(global + "/GenshinImpact.exe", "");
+    discoverLibraryGames(direct);
+    expect(direct.game("genshin").regions["global"].installDir == custom, "忽略其他区服和空文件");
+
     QTemporaryDir occupied;
     writeFile(occupied.filePath("lib/games/Genshin_Impact/china"), "occupied");
     Settings blocked = makeDefaultSettings();

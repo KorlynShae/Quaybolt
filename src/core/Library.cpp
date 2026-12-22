@@ -75,6 +75,41 @@ bool clearInstallationData(const GameDescriptor& game, Region region,
     return ok;
 }
 
+namespace {
+bool installed(const QString& dir, const QString& executable) {
+    if (dir.isEmpty()) return false;
+    const QFileInfo file(QDir(dir).filePath(executable));
+    return file.isFile() && file.size() > 0;
+}
+
+void resolveLibraryPaths(Settings& settings, const QString& oldRoot) {
+    for (const auto& game : games()) {
+        for (const auto region : {Region::China, Region::Global}) {
+            auto& regions = settings.games[game.id].regions;
+            if (!regions.contains(regionId(region)))
+                regions.insert(regionId(region), settings.regionConfig(game, region));
+            auto& config = regions[regionId(region)];
+            const auto target = paths::libraryGameDir(settings.libraryRoot, game, region);
+            const auto current = QDir::cleanPath(config.installDir);
+            if (current == target) continue;
+            const auto exe = game.executableFor(region);
+            if (installed(current, exe)) continue;
+            // 旧版本更换库根目录后可能仍指向最初的默认库。
+            const bool wasDefault = current == paths::libraryGameDir(oldRoot, game, region) ||
+                current == paths::libraryGameDir(paths::defaultLibraryRoot(), game, region);
+            const bool emptyDefault = wasDefault && (!QDir(current).exists() || QDir(current).isEmpty());
+            if (config.installDir.isEmpty() || emptyDefault || installed(target, exe))
+                config.installDir = target;
+        }
+    }
+}
+}  // namespace
+
+void discoverLibraryGames(Settings& settings) {
+    if (!settings.recoveryRequired && QDir::isAbsolutePath(settings.libraryRoot))
+        resolveLibraryPaths(settings, settings.libraryRoot);
+}
+
 bool prepareLibrary(const QString& root, Settings& settings, QString* error) {
     const QString normalized = paths::normalizeLibraryRoot(root);
     if (normalized.isEmpty()) {
@@ -104,7 +139,7 @@ bool prepareLibrary(const QString& root, Settings& settings, QString* error) {
 
     Settings updated = settings;
     updated.libraryRoot = normalized;
-    const QString oldRoot = settings.libraryRoot;
+    resolveLibraryPaths(updated, settings.libraryRoot);
 
     for (const auto& game : games()) {
         for (const Region region : {Region::China, Region::Global}) {
@@ -115,13 +150,6 @@ bool prepareLibrary(const QString& root, Settings& settings, QString* error) {
             }
             GameConfig& config = updated.games[game.id];
             RegionConfig& regionConfig = config.regions[regionId(region)];
-            // 只替换空路径或仍指向旧库根目录的默认路径；导入的原路径保持不动。
-            const auto oldDefault = paths::libraryGameDir(oldRoot, game, region);
-            if (regionConfig.installDir.isEmpty() ||
-                (!oldRoot.isEmpty() && oldRoot != normalized &&
-                 QDir::cleanPath(regionConfig.installDir) == QDir::cleanPath(oldDefault))) {
-                regionConfig.installDir = path;
-            }
             if (regionConfig.winePrefix.isEmpty()) {
                 regionConfig.winePrefix = paths::defaultPrefix(game.id, region);
             }
