@@ -6,6 +6,13 @@
 
 ### 未发布
 
+- 支持同时运行两款游戏，后台维护另一款游戏时也可以游玩。启动日志按游戏和区服切换，启动与停止不再覆盖下载进度。
+- 预下载按钮移至游戏主页「管理游戏」左侧，下载完成后显示「已完成」。
+- 修复预下载开放后反复提示更新的问题。点击更新即可同步本体和已安装的语音包，无需再次确认。
+- 下载限速新增开关，默认关闭，开启后可直接输入数值。限速和实时速度统一使用 MiB/s。
+- 游戏本体更新、下载和修复期间，主按钮会显示当前操作。
+- Wine 前缀统一保存在栈跃数据目录，按游戏和区服隔离。首次启动时从旧前缀复制数据，保留原目录。切换 DW-Proton 版本时继续使用同一前缀。
+
 ### 0.2.1（预发布，2026-12-22）
 
 - 修复更改游戏库目录后已有游戏仍显示未安装的问题。启动或保存设置时会重新检查标准目录，保留有效的手动安装路径。
@@ -47,6 +54,13 @@
 ## English
 
 ### Unreleased
+
+- Run both games at once or play one during maintenance on the other. Launch logs follow each game and region independently of download progress.
+- Moved Preload to the left of Manage game on the game page and added a Completed state.
+- Fixed repeated update prompts during preload periods. One click now updates the game and installed voice packs together.
+- Added a download cap toggle, off by default. Both the numeric limit and live speed use MiB/s.
+- The primary button now shows when a game update, download or repair is in progress.
+- Quaybolt now manages a persistent Wine prefix for each game and server in its own data directory. On first launch it copies an existing legacy prefix without removing the original. Switching DW-Proton versions keeps the same prefix.
 
 ### 0.2.1 (Pre-release, 2026-12-22)
 

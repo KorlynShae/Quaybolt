@@ -16,6 +16,8 @@
 
 Quaybolt supports Genshin Impact and Honkai: Star Rail in both China and Global regions. Download a game or import an existing installation, then manage updates and voice packs separately for each region.
 
+![Honkai: Star Rail game page with Preload, Manage game and Play at the bottom right](docs/images/en/home.png)
+
 > Quaybolt is an independent, unofficial project with no affiliation to the game developers or publishers. Game updates may affect compatibility. Review the games’ terms of use and check the [changelog](CHANGELOG.md#english) for known issues.
 
 ## Installation
@@ -80,7 +82,7 @@ If you already have these components, choose **Add component → Add existing…
 
 Click **Library** at the top. Each cover shows the installation status for China and Global in the lower-left corner. Blue highlights the last region you selected. Click the game card to see the selected region in the top bar. Change it in **Manage game** at the bottom right. Click **Back** or press Esc to return.
 
-![Honkai: Star Rail with China selected in the region dropdown](docs/images/en/region.png)
+![Game library showing the installation status for each region on both covers](docs/images/en/library.png)
 
 ### 3. Download or import a game
 
@@ -106,12 +108,26 @@ Quaybolt follows your system language by default and supports Simplified Chinese
 
 ## Updates and repairs
 
-When the game is ready, **Download** changes to **Play**. If you see **Update** or **Repair**, click it and wait for the task to finish before starting the game.
+The button at the bottom right of the game page changes with the installation status.
 
-- **Download updates early** — When available, click **Preload** in **Manage game**. You can keep playing during the download. After release, click **Update** to reuse the downloaded files.
+| Button | When to use it |
+| --- | --- |
+| **Download** | The selected region has no installation. Review and confirm the download plan. |
+| **Update** | Once a new version is live, click once to update the game and all installed voice packs. The button shows **Updating…** until verification finishes. |
+| **Repair** | Verification found missing or damaged files. Confirm the plan to restore them. |
+| **Play** | The selected region is ready. Once the game starts, click **Stop** in the same place to close it. |
+
+- **Download updates early** — When available, click **Preload** to the left of **Manage game** on the game page. You can keep playing during the download. The button changes to **Completed** when it finishes. After release, click **Update** to reuse the downloaded files.
 - **Check game files** — Under **Manage game → Installation and version**, choose **Verify files → Verify game files (recommended)**. If Quaybolt finds missing or damaged files, click **Repair**.
-- **Manage tasks** — Open the floating **Task** panel from the top bar to check progress, pause or resume a download, set a speed limit, or cancel.
-- **Check the logs** — Open **Logs** in the top bar to switch between **Task log** and **Launch log**. The floating panel lets you scroll through up to 2,000 recent task log lines and 5,000 launch log lines. Starting a game leaves the panel as you set it.
+- **Play both games** — Start and stop each ready game independently. You can also play one while downloading, updating, repairing or verifying the other. Launch logs follow the selected game and region.
+
+### Download speed and logs
+
+Open **Task** in the top bar to check progress, pause, resume or cancel a download. Downloads are unlimited by default. Turn on **Speed limit**, enter a number and press Enter. The initial limit is 10 MiB/s. You can use decimals.
+
+![Example preload with a 10 MiB/s speed limit in the task panel](docs/images/en/task.png)
+
+Open **Logs** to view download and verification details in **Task log**, or check **Launch log** for the selected game and region. Starting a game leaves the panel open or closed as you set it.
 
 ## Reporting issues
 
