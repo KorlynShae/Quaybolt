@@ -145,22 +145,36 @@ void VersionQuery::run() {
         const QJsonObject entry = value.toObject();
         if (entry.value("game_id").toString() != officialGameId(gameId_, region_)) continue;
         const QJsonArray exeList = entry.value("game_exe_list").toArray();
-        if (exeList.isEmpty() || exeList.first().toObject().value("version").toString().isEmpty()) continue;
+        // 扫描列表会提前收录预下载版本，仅用于识别本地文件。
+        const auto release = httpGet(branchesUrl(gameId_, region_), proxy_, 12000, &cancel_);
+        if (!release.ok) {
+            info.error = cancel_ ? Text::tr("已取消") : Text::tr("获取分支失败：") + release.error;
+            emit finished(info);
+            return;
+        }
+        const auto branches = gameBranches(release.body, officialGameId(gameId_, region_));
+        info.latest = branches["main"].toObject()["tag"].toString();
+        if (QVersionNumber::fromString(info.latest).isNull()) {
+            info.error = Text::tr("分支信息不完整");
+            emit finished(info);
+            return;
+        }
         QString matchedVersion;
         for (const auto& exeValue : exeList) {
             const QJsonObject exe = exeValue.toObject();
             if (exe.value("md5").toString().compare(localMd5, Qt::CaseInsensitive) == 0) {
-                matchedVersion = exe.value("version").toString();
-                break;
+                const auto version = exe.value("version").toString();
+                if (matchedVersion.isEmpty() || version == info.latest) matchedVersion = version;
+                if (matchedVersion == info.latest) break;
             }
         }
-        if (matchedVersion.isEmpty()) continue;
+        if (QVersionNumber::fromString(matchedVersion).isNull()) continue;
         info.ok = true;
         info.gameId = entry.value("game_id").toString();
         info.local = matchedVersion;
-        info.latest = exeList.first().toObject().value("version").toString();
+
         if (info.local == info.latest) {
-            auto patch = queryPatch(gameId_, region_, installDir_, info.local, {}, proxy_, cancel_);
+            auto patch = queryPatch(gameId_, region_, installDir_, info.local, {}, proxy_, cancel_, branches);
             info.upcoming = patch.target;
             info.preloaded = patch.complete;
         }

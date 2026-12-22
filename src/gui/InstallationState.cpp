@@ -19,8 +19,10 @@ QString InstallationState::key(const QString& id, Region region, const QString& 
 
 void InstallationState::checkedVersion(const QString& key, const VersionInfo& info) {
     if (!info.ok || info.local.isEmpty() || info.latest.isEmpty()) return;
-    if (info.local == info.latest) cache_.remove(key + "/update");
-    else cache_.setValue(key + "/update", true);
+    // 旧版的布尔标记可能来自预下载，只有正式分支确认的版本才阻止启动。
+    cache_.remove(key + "/update");
+    if (info.updateAvailable()) cache_.setValue(key + "/releasedUpdate", info.latest);
+    else cache_.remove(key + "/releasedUpdate");
 }
 
 void InstallationState::verified(const QString& key, const VerifyReport& report, bool official) {
@@ -41,7 +43,7 @@ GameAction InstallationState::action(const QString& key, bool executable, bool i
     if (incomplete) return GameAction::Repair;
     if (!executable) return GameAction::Download;
     if (cache_.contains(key + "/local") || cache_.contains(key + "/official")) return GameAction::Repair;
-    return cache_.contains(key + "/update") ? GameAction::Update : GameAction::Ready;
+    return cache_.contains(key + "/releasedUpdate") ? GameAction::Update : GameAction::Ready;
 }
 
 }

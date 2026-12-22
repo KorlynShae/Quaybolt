@@ -43,7 +43,7 @@ bool isDedicatedGameDirectory(const Settings& settings, const GameDescriptor& ga
     for (const auto& other : games()) {
         for (auto server : {Region::China, Region::Global}) {
             const auto config = settings.regionConfig(other, server);
-            if (contains(config.winePrefix)) return false;
+            if (contains(config.winePrefix) || contains(config.legacyPrefix)) return false;
             if (other.id == game.id && server == region) continue;
             if (contains(config.installDir)) return false;
             const auto otherExe = other.executableFor(server);

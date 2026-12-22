@@ -20,8 +20,11 @@ struct PatchBuild {
     bool complete = false;
 };
 
+QString branchesUrl(const QString& game, Region region);
+QJsonObject gameBranches(const QByteArray& response, const QString& officialId);
 PatchBuild queryPatch(const QString& game, Region region, const QString& root, const QString& base,
-                      const QString& target, const ProxySetting& proxy, std::atomic_bool& cancel);
+                      const QString& target, const ProxySetting& proxy, std::atomic_bool& cancel,
+                      const QJsonObject& branches = {});
 QString patchCache(const QString& game, Region region, const QString& root);
 bool clearPatchCache(const QString& cache);
 QString cachedPatchBase(const QString& cache, const QString& target);

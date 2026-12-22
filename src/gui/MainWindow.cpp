@@ -14,6 +14,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <filesystem>
 #include <QGroupBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -38,6 +39,9 @@
 #include "GameDirectoryLock.h"
 #include "LibraryPage.h"
 #include "Paths.h"
+#include "WinePrefix.h"
+#include <QProgressDialog>
+#include <memory>
 #include "SettingsPage.h"
 #include "TaskPanel.h"
 #include "VersionQuery.h"
@@ -73,6 +77,10 @@ private:
 
 namespace {
 
+bool directoriesOverlap(const QString& a, const QString& b) {
+    return a == b || a.startsWith(b + '/') || b.startsWith(a + '/');
+}
+
 QString issueKindText(int kind) {
     switch (static_cast<VerifyIssue::Kind>(kind)) {
         case VerifyIssue::Kind::Missing: return Text::tr("缺失");
@@ -91,40 +99,32 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     discoverLibraryGames(settings_);
     activeLanguage_ = resolveLanguage(settings_.uiLanguage);
 
-    process_ = new GameProcess(this);
-    connect(process_, &GameProcess::stateChanged, this, [this](GameProcess::State state) {
-        if (state == GameProcess::State::Starting) {
-            logFilePath_.clear();
-            if (logPanel_->launchLogOpen()) refreshLaunchLog();
-        }
-        const QString summary = process_->summary();
-        if (currentGameId_ == launchGameId_) gamePage_->setLaunchState(state, summary);
-        if (preloading_) return;
-        switch (state) {
-            case GameProcess::State::Starting: taskPanel_->setStatus(Text::tr("启动中…")); break;
-            case GameProcess::State::Running: taskPanel_->setStatus(Text::tr("已运行")); break;
-            case GameProcess::State::Stopping: taskPanel_->setStatus(Text::tr("停止中…")); break;
-            case GameProcess::State::Stopped: taskPanel_->setStatus(Text::tr("已退出")); break;
-            case GameProcess::State::Failed: taskPanel_->setStatus(summary.isEmpty() ? Text::tr("启动失败") : summary, true); break;
-            case GameProcess::State::Idle: break;
-        }
-    });
-    connect(process_, &GameProcess::logWritten, this, [this](const QString& line) {
-        if (!logFilePath_.isEmpty() && logFilePath_ == process_->logPath()) logPanel_->appendLaunchLog(line);
-    });
-    connect(process_, &GameProcess::finished, this,
-            [this](GameProcess::State state, int exitCode, const QString& summary) {
-                Q_UNUSED(exitCode);
-                if (closing_) QTimer::singleShot(0, this, &QWidget::close);
-                appendTaskLog("[quaybolt] " + summary);
-                if (!preloading_) {
-                    taskPanel_->setStatus(summary, state == GameProcess::State::Failed);
-                    taskPanel_->finish();
+    for (const auto& game : games()) {
+        for (const auto region : {Region::China, Region::Global}) {
+            auto* process = new GameProcess(this);
+            const auto key = game.id + "_" + regionId(region);
+            process->setObjectName(key);
+            processes_.insert(key, process);
+            connect(process, &GameProcess::stateChanged, this, [this, process](GameProcess::State state) {
+                if (process != currentProcess()) {
+                    if (!process->isActive() && !closing_ && !currentGameId_.isEmpty()) refreshGameAction();
+                    return;
                 }
-                gamePage_->setLaunchBlocked(false);
-                if (currentGameId_ == launchGameId_) gamePage_->setLaunchState(state, summary);
-                else gamePage_->setLaunchState(GameProcess::State::Idle, {});
+                if (state == GameProcess::State::Starting) {
+                    logFilePath_.clear();
+                    if (logPanel_->launchLogOpen()) refreshLaunchLog();
+                }
+                gamePage_->setLaunchState(state, process->summary());
             });
+            connect(process, &GameProcess::logWritten, this, [this, process](const QString& line) {
+                if (!logFilePath_.isEmpty() && logFilePath_ == process->logPath())
+                    logPanel_->appendLaunchLog(line);
+            });
+            connect(process, &GameProcess::finished, this, [this] {
+                if (closing_) QTimer::singleShot(0, this, &QWidget::close);
+            });
+        }
+    }
 
     saveTimer_ = new QTimer(this);
     saveTimer_->setSingleShot(true);
@@ -386,6 +386,7 @@ void MainWindow::setupUi() {
                                   QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) return;
         if (clearPatchCache(cache)) {
             currentVersion_.preloaded = false;
+            if (!currentVersion_.upcoming.isEmpty()) preloadStates_.insert(currentTarget_, currentVersion_);
             gamePage_->setPreload(currentVersion_.upcoming, false, false);
             gamePage_->setDownloadProgress(Text::tr("已清理预下载缓存"));
         } else gamePage_->setDownloadProgress(Text::tr("无法清理缓存，请确认没有任务正在使用"));
@@ -434,18 +435,57 @@ void MainWindow::showSettings() {
     stack_->setCurrentIndex(2);
 }
 
+GameProcess* MainWindow::currentProcess() const {
+    if (currentGameId_.isEmpty()) return nullptr;
+    return processes_.value(currentGameId_ + "_" + regionId(gamePage_->region()));
+}
+
+bool MainWindow::anyGameActive() const {
+    for (auto* process : processes_)
+        if (process->isActive()) return true;
+    return false;
+}
+
+bool MainWindow::currentGameActive() const {
+    const auto* process = currentProcess();
+    return process && process->isActive();
+}
+
+bool MainWindow::overlapsRunningGame(const QString& directory) const {
+    if (directory.isEmpty()) return false;
+    if (!anyGameActive()) return false;
+    // 下载目标可能尚未创建，先解析已有父目录中的软链接。
+    std::error_code error;
+    const auto resolved = std::filesystem::weakly_canonical(QFile::encodeName(directory).constData(), error);
+    if (error) return true;
+    const auto path = QFile::decodeName(resolved.c_str());
+    for (const auto* process : processes_) {
+        if (process->isActive() && process != currentProcess() &&
+            directoriesOverlap(path, QDir(process->workingDirectory()).canonicalPath())) return true;
+    }
+    return false;
+}
+
+bool MainWindow::canLaunchDuringTask() const {
+    // 预下载只写缓存。其他游戏任务按真实目录隔离，组件安装仍需独占。
+    if (taskKind_ == TaskKind::None || preloading_) return true;
+    if (taskKind_ == TaskKind::GameDownload && currentTarget_ == downloadTarget_) return false;
+    if (taskDirectory_.isEmpty()) return false;
+    const auto dir = QDir(gamePage_->installDir()).canonicalPath();
+    return !dir.isEmpty() && !directoriesOverlap(dir, taskDirectory_);
+}
+
+void MainWindow::updateTaskControls() {
+    gamePage_->setBusy(taskKind_ != TaskKind::None, canLaunchDuringTask());
+}
+
 void MainWindow::openGame(const QString& gameId) {
     const GameDescriptor* game = findGame(gameId);
     if (game == nullptr) return;
     currentGameId_ = gameId;
     gamePage_->setGame(*game, settings_);
-    const bool otherGameRunning = process_->isActive() && launchGameId_ != gameId;
-    gamePage_->setLaunchBlocked(otherGameRunning);
     gamePage_->setVerifyStatus(Text::tr("尚未校验"), false);
-    gamePage_->setLaunchState(process_->isActive() && !otherGameRunning ? process_->state()
-                                                                       : GameProcess::State::Idle,
-                              {});
-    if (taskKind_ != TaskKind::None) gamePage_->setBusy(true);
+    updateTaskControls();
     gamePage_->showConfiguration(false);
     updateGameContext();
     stack_->setCurrentIndex(1);
@@ -466,9 +506,16 @@ GameAction MainWindow::refreshGameAction() {
     const auto key = InstallationState::key(currentGameId_, region, dir);
     if (key != currentTarget_) {
         currentTarget_ = key;
-        currentVersion_ = {};
-        gamePage_->setPreload({}, false, false);
+        if (const auto* process = currentProcess())
+            gamePage_->setLaunchState(process->state(), process->summary());
+        currentVersion_ = preloadStates_.value(key);
+        const QDir cache(patchCache(currentGameId_, region, dir));
+        const bool cached = cache.exists() && !cache.isEmpty();
+        if (!QFileInfo(cache.filePath("complete")).isFile()) currentVersion_.preloaded = false;
+        gamePage_->setPreload(currentVersion_.upcoming, currentVersion_.preloaded, cached);
     }
+    updateTaskControls();
+    gamePage_->setOperationText(currentTarget_ == downloadTarget_ ? downloadOperation_ : QString());
     gamePage_->setPreloading(preloading_ && currentTarget_ == downloadTarget_);
     auto invalid = [this](const QString& reason) {
         gamePage_->setGameAction(GameAction::InvalidPath, false);
@@ -478,6 +525,7 @@ GameAction MainWindow::refreshGameAction() {
     if (!game || dir.isEmpty()) return invalid(Text::tr("未选择安装路径"));
     if (!QDir::isAbsolutePath(dir) || QDir::cleanPath(dir) == "/" || QDir(dir).canonicalPath() == "/")
         return invalid(Text::tr("请选择游戏专用目录"));
+    if (overlapsRunningGame(dir)) return invalid(Text::tr("游戏目录正由其他栈跃任务使用：") + dir);
     if (QFileInfo::exists(dir) && !QFileInfo(dir).isDir()) return invalid(Text::tr("路径被文件占用"));
     const QString exe = game->executableFor(region);
     for (const auto& other : games()) {
@@ -551,7 +599,7 @@ void MainWindow::saveSettings() {
 
 void MainWindow::startVerify(bool official) {
     if (taskKind_ != TaskKind::None) return;
-    if (process_->isActive()) {
+    if (currentGameActive() || overlapsRunningGame(gamePage_->installDir())) {
         gamePage_->setVerifyStatus(Text::tr("游戏运行中，停止后再校验"), false);
         return;
     }
@@ -664,7 +712,6 @@ void MainWindow::cancelCurrentTask() {
             setTaskStatus(Text::tr("正在取消下载…"));
             break;
         case TaskKind::None:
-            if (process_->isActive()) stopLaunch();
             break;
     }
 }
@@ -681,20 +728,27 @@ void MainWindow::scheduleAutoCheck() {
 }
 
 void MainWindow::displayVersion(const VersionInfo& info) {
-    currentVersion_ = info;
+    // 短暂断网不能抹掉已完成的预下载。开始下载时仍重新核对官方分支。
+    if (info.ok) {
+        currentVersion_ = info;
+        if (info.upcoming.isEmpty()) preloadStates_.remove(currentTarget_);
+        else preloadStates_.insert(currentTarget_, info);
+    }
     const QDir cache(patchCache(currentGameId_, gamePage_->region(), gamePage_->installDir()));
-    gamePage_->setPreload(info.upcoming, info.preloaded, cache.exists() && !cache.isEmpty());
+    gamePage_->setPreload(currentVersion_.upcoming, currentVersion_.preloaded, cache.exists() && !cache.isEmpty());
     installation_.checkedVersion(currentTarget_, info);
     refreshGameAction();
     if (!info.ok) gamePage_->setVersionStatus(Text::tr("查询失败：") + info.error, false);
+    else if (!info.updateAvailable() && info.local != info.latest)
+        gamePage_->setVersionStatus(Text::tr("本地 ") + info.local, true);
     else if (info.local == info.latest) gamePage_->setVersionStatus(Text::tr("本地 %1 · 最新 %1").arg(info.local), true);
     else gamePage_->setVersionStatus(Text::tr("本地 %1 · 可更新到 %2").arg(info.local, info.latest), false);
 }
 
 // 自动检查不占用前台任务，只有已确认的更新才阻止启动。
 void MainWindow::runAutoCheck() {
-    if (closing_ || stack_->currentIndex() != 1 || taskKind_ == TaskKind::Version) return;
-    if (autoThread_ || taskKind_ == TaskKind::GameDownload) {
+    if (closing_ || stack_->currentIndex() != 1) return;
+    if (autoThread_ || taskKind_ == TaskKind::Version || (taskKind_ == TaskKind::GameDownload && currentTarget_ == downloadTarget_)) {
         autoTimer_->start();
         return;
     }
@@ -725,7 +779,7 @@ void MainWindow::runAutoCheck() {
 }
 
 void MainWindow::startVersionCheck() {
-    if (taskKind_ != TaskKind::None || process_->isActive()) return;
+    if (taskKind_ != TaskKind::None || currentGameActive()) return;
     writeBackFromPage();
     if (currentGameId_.isEmpty()) return;
     const GameDescriptor* game = findGame(currentGameId_);
@@ -752,7 +806,7 @@ void MainWindow::startVersionCheck() {
         else installation_.checkedVersion(target, info);
         if (!info.ok) {
             taskPanel_->setStatus(info.error, true);
-        } else if (info.local == info.latest) {
+        } else if (!info.updateAvailable()) {
             taskPanel_->setStatus(Text::tr("已是最新版本 ") + info.local);
         } else {
             taskPanel_->setStatus(Text::tr("有新版本：%1 → %2").arg(info.local, info.latest));
@@ -781,7 +835,7 @@ void MainWindow::installRecommendedComponent(ComponentKind kind) {
 }
 
 void MainWindow::uninstallGame() {
-    if (taskKind_ != TaskKind::None || process_->isActive() || closing_) return;
+    if (taskKind_ != TaskKind::None || currentGameActive() || closing_) return;
     const auto* game = findGame(currentGameId_);
     if (!game || refreshGameAction() == GameAction::InvalidPath) return;
     writeBackFromPage();
@@ -809,7 +863,7 @@ void MainWindow::uninstallGame() {
     box.setDefaultButton(QMessageBox::Cancel);
     box.exec();
     if (box.clickedButton() != confirm || closing_ || taskKind_ != TaskKind::None ||
-        process_->isActive() || target != currentTarget_) return;
+        currentGameActive() || target != currentTarget_) return;
     if (!lock.matchesDirectory(dir) || !isDedicatedGameDirectory(settings_, *game, region, dir))
         return fail(Text::tr("安装目录已变化，请重新确认。"));
     // 缓存键依赖原目录的规范路径和 inode，移走前先记录。
@@ -822,6 +876,7 @@ void MainWindow::uninstallGame() {
     }
     const bool cleaned = clearInstallationData(*game, region, cache, index);
     installation_.installed(target);
+    preloadStates_.remove(target);
     currentVersion_ = {};
     gamePage_->setPreload({}, false, false);
     gamePage_->setLaunchState(GameProcess::State::Idle, {});
@@ -842,7 +897,7 @@ void MainWindow::manageVoices() {
     const auto* game = findGame(currentGameId_);
     const auto region = gamePage_->region();
     const auto dir = QDir(gamePage_->installDir()).canonicalPath();
-    if (!game || taskKind_ != TaskKind::None || process_->isActive()) return;
+    if (!game || taskKind_ != TaskKind::None || currentGameActive() || overlapsRunningGame(gamePage_->installDir())) return;
     if (gamePage_->installDir().isEmpty() || dir.isEmpty() || !QFileInfo(dir + "/" + game->executableFor(region)).isFile()) {
         gamePage_->setDownloadProgress(Text::tr("请先安装或导入游戏，再管理语音包"));
         return;
@@ -942,7 +997,7 @@ void MainWindow::manageVoices() {
 }
 
 void MainWindow::removeVoice(const VoicePack& pack) {
-    if (taskKind_ != TaskKind::None || process_->isActive()) return;
+    if (taskKind_ != TaskKind::None || currentGameActive()) return;
     const auto gameId = currentGameId_;
     const auto region = gamePage_->region();
     const auto dir = QDir(gamePage_->installDir()).canonicalPath();
@@ -951,11 +1006,12 @@ void MainWindow::removeVoice(const VoicePack& pack) {
     setTaskStatus(Text::tr("正在核对并删除语音文件…"));
     appendTaskLog(dir + " · " + QLocale().formattedDataSize(pack.bytes));
     auto* thread = new QThread(this);
+    cancelAutoCheck();
     removal_ = new VoiceRemoval(gameId, region, dir, pack);
     removal_->moveToThread(thread);
     connect(thread, &QThread::started, removal_, &VoiceRemoval::run);
     connect(removal_, &VoiceRemoval::progress, this, &MainWindow::setTaskProgress);
-    connect(removal_, &VoiceRemoval::finished, this, [this, thread, gameId, region, id = pack.id](bool ok, const QString& message) {
+    connect(removal_, &VoiceRemoval::finished, this, [this, thread, gameId, region, id = pack.id, target = currentTarget_](bool ok, const QString& message) {
         setTaskStatus(message, !ok && !cancelRequested_);
         appendTaskLog(message);
         auto& config = settings_.game(gameId).regions[regionId(region)];
@@ -964,7 +1020,16 @@ void MainWindow::removeVoice(const VoicePack& pack) {
             if (currentGameId_ == gameId) gamePage_->setLanguage({});
             saveSettings();
         }
-        if (currentGameId_ == gameId) updateExecutableStatus();
+        if (ok) preloadStates_.remove(target);
+        if (currentTarget_ == target) {
+            if (ok) {
+                currentVersion_.preloaded = false;
+                const QDir cache(patchCache(gameId, region, gamePage_->installDir()));
+                gamePage_->setPreload(currentVersion_.upcoming, false, cache.exists() && !cache.isEmpty());
+            }
+            updateExecutableStatus();
+            scheduleAutoCheck();
+        }
         removal_ = nullptr;
         thread->quit();
     });
@@ -972,7 +1037,7 @@ void MainWindow::removeVoice(const VoicePack& pack) {
 }
 
 void MainWindow::startGameDownload(const QString& category, bool preload) {
-    if (taskKind_ != TaskKind::None || (!preload && process_->isActive())) return;
+    if (taskKind_ != TaskKind::None || (!preload && currentGameActive())) return;
     writeBackFromPage();
     if (currentGameId_.isEmpty()) return;
     const GameDescriptor* game = findGame(currentGameId_);
@@ -990,14 +1055,20 @@ void MainWindow::startGameDownload(const QString& category, bool preload) {
         }
         if (refreshGameAction() == GameAction::InvalidPath) return;
     }
-    if (!voice) cancelAutoCheck();
+    cancelAutoCheck();
     const auto verb = preload ? Text::tr("预下载") : action == GameAction::Ready ? Text::tr("修复") : gamePage_->actionName();
     const QString operation = voice ? Text::tr("处理") + voiceName(category) + Text::tr("语音包") : verb + " · " + game->displayName;
     const QString target = QString("%1 · %2 · %3").arg(game->displayName, regionDisplayName(gamePage_->region()),
         voice ? voiceName(category) + Text::tr("语音包") : Text::tr("游戏本体"));
     const QString proxy = proxyModeDisplayName(settings_.gameProxy.mode);
     downloadTarget_ = currentTarget_;
+    if (!voice && !preload) {
+        downloadOperation_ = action == GameAction::Update ? Text::tr("更新中…") :
+                             action == GameAction::Download ? Text::tr("下载中…") : Text::tr("修复中…");
+        gamePage_->setOperationText(downloadOperation_);
+    }
     preloading_ = preload;
+    if (preload) preloadStates_.insert(downloadTarget_, currentVersion_);
     gamePage_->setPreloading(preload);
     taskKind_ = TaskKind::GameDownload;
     taskPanel_->begin(operation + " · " + regionDisplayName(gamePage_->region()), false);
@@ -1009,10 +1080,11 @@ void MainWindow::startGameDownload(const QString& category, bool preload) {
         new GameDownloader(game->id, gamePage_->region(), dir, settings_.gameProxy, 24, true, false, category);
     if (!voice && action == GameAction::Download)
         gameDownloader_->setInitialVoice(voiceForLanguage(activeLanguage_));
-    if (preload || (!voice && action == GameAction::Update))
+    const bool updating = !voice && !preload && action == GameAction::Update;
+    if (preload || updating)
         gameDownloader_->setPatchSource(currentVersion_.local, preload ? currentVersion_.upcoming : QString());
     gameDownloader_->setRateLimit(taskPanel_->rateLimit());
-    if (!suppressConfirm_) gameDownloader_->requireConfirmation();
+    if (!suppressConfirm_ && !updating) gameDownloader_->requireConfirmation();
     else taskPanel_->showTransfer(true);
     connect(gameDownloader_, &GameDownloader::transferStats, taskPanel_, &TaskPanel::transferStats);
     connect(gameDownloader_, &GameDownloader::patching, this, [this](int done, int total, qint64 bytes) {
@@ -1101,7 +1173,13 @@ void MainWindow::startGameDownload(const QString& category, bool preload) {
                 if (report.ok) {
                     const QString text = preload ? Text::tr("已预下载 %1，等待正式发布").arg(report.version) : Text::tr("完成：处理 %1 个文件").arg(report.filesDone);
                     setTaskStatus(text);
-                    if (!voice && !preload) installation_.installed(downloadTarget_);
+                    if (preload) {
+                        preloadStates_[downloadTarget_].preloaded = true;
+                        if (currentTarget_ == downloadTarget_) currentVersion_.preloaded = true;
+                    } else {
+                        preloadStates_.remove(downloadTarget_);
+                        if (!voice) installation_.installed(downloadTarget_);
+                    }
                     if (!report.initialVoice.isEmpty()) {
                         auto& config = settings_.game(id).regions[regionId(region)];
                         if (InstallationState::key(id, region, config.installDir) == downloadTarget_) {
@@ -1113,7 +1191,14 @@ void MainWindow::startGameDownload(const QString& category, bool preload) {
                     if (currentTarget_ == downloadTarget_) {
                         gamePage_->setDownloadProgress(text);
                         if (preload) gamePage_->setPreload(report.version, true, true);
+                        if (voice) {
+                            currentVersion_.preloaded = false;
+                            gamePage_->setPreload(currentVersion_.upcoming, false, QDir(cache).exists() && !QDir(cache).isEmpty());
+                        }
                         if (!voice && !preload) {
+                            currentVersion_ = {};
+                            currentVersion_.ok = true;
+                            currentVersion_.local = currentVersion_.latest = report.version;
                             gamePage_->setPreload({}, false, QDir(cache).exists() && !QDir(cache).isEmpty());
                             gamePage_->setVerifyStatus(Text::tr("文件已核对"), true);
                             gamePage_->setVersionStatus(Text::tr("本地 ") + report.version, true);
@@ -1140,12 +1225,10 @@ void MainWindow::startGameDownload(const QString& category, bool preload) {
 }
 
 void MainWindow::startLaunch() {
-    if ((taskKind_ != TaskKind::None && !(preloading_ && currentTarget_ == downloadTarget_)) ||
-        process_->isActive()) return;
+    auto* process = currentProcess();
+    if (closing_ || preparingPrefix_ || !process || process->isActive() || !canLaunchDuringTask()) return;
     writeBackFromPage();
-    if (currentGameId_.isEmpty()) return;
     if (refreshGameAction() != GameAction::Ready) return;
-    launchGameId_ = currentGameId_;
     const GameDescriptor* game = findGame(currentGameId_);
     const Region region = gamePage_->region();
 
@@ -1168,32 +1251,59 @@ void MainWindow::startLaunch() {
         return;
     }
 
-    const QString logFile = paths::logDir() + "/" + game->id + "_" + regionId(region) + "_" +
-                            QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".log";
-
-    if (!preloading_) {
-        taskPanel_->begin(Text::tr("启动 ") + game->displayName, true);
-        taskPanel_->setCancelEnabled(false);
-        setTaskStatus(Text::tr("启动中…"));
+    const auto legacy = settings_.regionConfig(*game, region).legacyPrefix;
+    if (!legacy.isEmpty()) {
+        // 旧前缀可能有数 GB。在后台复制，完成后重新检查启动条件。
+        preparingPrefix_ = true;
+        auto* progress = new QProgressDialog(Text::tr("正在迁移 Wine 前缀…"), QString(), 0, 0, this);
+        progress->setCancelButton(nullptr);
+        progress->setWindowModality(Qt::WindowModal);
+        progress->setWindowFlag(Qt::WindowCloseButtonHint, false);
+        progress->show();
+        auto error = std::make_shared<QString>();
+        auto* worker = QThread::create([game, region, legacy, error] {
+            *error = prepareWinePrefix(*game, region, legacy);
+        });
+        connect(worker, &QThread::finished, this, [this, worker, game, region, progress, error] {
+            worker->deleteLater();
+            preparingPrefix_ = false;
+            progress->hide();
+            progress->deleteLater();
+            if (!error->isEmpty()) {
+                QMessageBox::warning(this, Text::tr("无法启动"), *error);
+                return;
+            }
+            settings_.game(game->id).regions[regionId(region)].legacyPrefix.clear();
+            if (currentGameId_ == game->id) gamePage_->clearLegacyPrefix(region);
+            saveSettings();
+            if (currentGameId_ == game->id && gamePage_->region() == region) startLaunch();
+        });
+        worker->start();
+        return;
     }
-    appendTaskLog(Text::tr("启动 %1（%2）").arg(game->displayName, regionDisplayName(region)));
-    for (const auto& note : result.plan.notes) appendTaskLog(note);
+    const auto prefixError = prepareWinePrefix(*game, region, {});
+    if (!prefixError.isEmpty()) {
+        QMessageBox::warning(this, Text::tr("无法启动"), prefixError);
+        return;
+    }
+
+    const auto stem = paths::logDir() + "/" + game->id + "_" + regionId(region) + "_" +
+                      QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz");
+    QString logFile = stem + ".log";
+    for (int i = 1; QFileInfo::exists(logFile); ++i) logFile = stem + "-" + QString::number(i) + ".log";
+
     QString error;
-    if (!process_->start(result.plan, logFile, &error)) {
-        if (!preloading_) {
-            taskPanel_->setStatus(error, true);
-            taskPanel_->finish();
-        }
-        appendTaskLog(error);
+    if (!process->start(result.plan, logFile, &error)) {
         gamePage_->setLaunchState(GameProcess::State::Failed, error);
+        QMessageBox::warning(this, Text::tr("无法启动"), error);
         return;
     }
     gamePage_->setLaunchState(GameProcess::State::Starting, Text::tr("启动中…"));
 }
 
 void MainWindow::stopLaunch() {
-    if (!process_->isActive()) return;
-    process_->stop();
+    if (!currentGameActive()) return;
+    currentProcess()->stop();
     gamePage_->setLaunchState(GameProcess::State::Stopping, Text::tr("停止中…"));
 }
 
@@ -1202,8 +1312,9 @@ void MainWindow::refreshLaunchLog() {
     const QString prefix = currentGameId_.isEmpty() ? QString() :
         currentGameId_ + "_" + regionId(gamePage_->region()) + "_";
     QString path;
-    if (process_->isActive() && QFileInfo(process_->logPath()).fileName().startsWith(prefix)) {
-        path = process_->logPath();
+    if (currentProcess() && QFileInfo(currentProcess()->logPath()).isFile() &&
+        QFileInfo(currentProcess()->logPath()).fileName().startsWith(prefix)) {
+        path = currentProcess()->logPath();
     } else {
         QStringList filters;
         if (prefix.isEmpty()) {
@@ -1256,7 +1367,7 @@ void MainWindow::browseLibraryRoot() {
 }
 
 void MainWindow::changeComponent(const ComponentChange& change) {
-    if (taskKind_ != TaskKind::None || process_->isActive() || settings_.recoveryRequired) {
+    if (taskKind_ != TaskKind::None || anyGameActive() || settings_.recoveryRequired) {
         setTaskStatus(settings_.recoveryRequired ? Text::tr("请在游戏库设置中保存以恢复配置") :
                       Text::tr("请先停止游戏并等待当前任务完成"), true);
         return;
@@ -1361,7 +1472,7 @@ void MainWindow::installFromFile(ComponentKind kind, const QString& path, const 
 void MainWindow::beginDownload(ComponentKind kind, const QString& url, const QString& sha256,
                                const QString& version) {
     if (taskKind_ != TaskKind::None) return;
-    if (process_->isActive()) {
+    if (anyGameActive()) {
         setTaskStatus(Text::tr("请先停止游戏，再安装组件"), true);
         return;
     }
@@ -1407,7 +1518,7 @@ void MainWindow::beginDownload(ComponentKind kind, const QString& url, const QSt
 void MainWindow::beginInstall(ComponentKind kind, const QString& archive, const QString& sha256,
                               const QString& version) {
     if (taskKind_ != TaskKind::None) return;
-    if (process_->isActive()) {
+    if (anyGameActive()) {
         setTaskStatus(Text::tr("请先停止游戏，再安装组件"), true);
         return;
     }
@@ -1472,7 +1583,9 @@ void MainWindow::appendTaskLog(const QString& line) { taskPanel_->appendLog(line
 // 结果回调只请求退出。线程真正结束后才能释放任务槽或启动下一阶段。
 void MainWindow::startWorker(QThread* thread, QObject* worker) {
     if (taskKind_ == TaskKind::Install || taskKind_ == TaskKind::Download) settingsPage_->setEditingEnabled(false);
-    gamePage_->setBusy(true);
+    if (taskKind_ != TaskKind::Install && taskKind_ != TaskKind::Download)
+        taskDirectory_ = QDir(gamePage_->installDir()).canonicalPath();
+    updateTaskControls();
     workerThread_ = thread;
     cancelRequested_ = false;
     connect(thread, &QThread::finished, worker, &QObject::deleteLater);
@@ -1491,13 +1604,20 @@ void MainWindow::startWorker(QThread* thread, QObject* worker) {
 void MainWindow::endTask() {
     settingsPage_->setEditingEnabled(true);
     taskKind_ = TaskKind::None;
+    taskDirectory_.clear();
     preloading_ = false;
+    downloadOperation_.clear();
+    gamePage_->setOperationText({});
     gamePage_->setPreloading(false);
     taskPanel_->finish();
     gamePage_->setBusy(false);
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    if (preparingPrefix_) {
+        event->ignore();
+        return;
+    }
     if (!closing_ && settingsPage_->hasUnsavedEdits()) {
         const auto choice = QMessageBox::question(this, Text::tr("退出栈跃"), Text::tr("是否保存设置页的修改？"),
             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
@@ -1508,19 +1628,19 @@ void MainWindow::closeEvent(QCloseEvent* event) {
             return;
         }
     }
-    if (!closing_ && process_->isActive() &&
-        QMessageBox::question(this, Text::tr("退出栈跃"), Text::tr("游戏正在运行，退出会停止游戏。仍要退出吗？")) != QMessageBox::Yes) {
+    if (!closing_ && anyGameActive() &&
+        QMessageBox::question(this, Text::tr("退出栈跃"), Text::tr("退出将停止所有正在运行的游戏。仍要退出吗？")) != QMessageBox::Yes) {
         event->ignore();
         return;
     }
     cancelAutoCheck();
-    if (workerThread_ || autoThread_ || process_->isActive()) {
+    if (workerThread_ || autoThread_ || anyGameActive()) {
         event->ignore();
         if (!closing_) {
             closing_ = true;
             setEnabled(false);
             if (workerThread_) cancelCurrentTask();
-            if (process_->isActive()) process_->stop();
+            for (auto* process : processes_) if (process->isActive()) process->stop();
         }
         return;
     }
@@ -1652,7 +1772,7 @@ void MainWindow::runUiSmoke(const QString& outputDir, bool withLaunch) {
             return true;
         });
         smokeSteps_.push_back([this] {
-            if (process_->state() != GameProcess::State::Running) return false;
+            if (currentProcess()->state() != GameProcess::State::Running) return false;
             grabSmoke("08-running");
             return true;
         });
@@ -1661,7 +1781,7 @@ void MainWindow::runUiSmoke(const QString& outputDir, bool withLaunch) {
             return true;
         });
         smokeSteps_.push_back([this] {
-            if (process_->isActive()) return false;
+            if (anyGameActive()) return false;
             grabSmoke("09-stopped");
             return true;
         });

@@ -113,15 +113,24 @@ private:
     QPushButton* settingsButton_ = nullptr;
     QString taskIndicator_;
     TaskPanel* taskPanel_ = nullptr;
-    GameProcess* process_ = nullptr;
+    QMap<QString, GameProcess*> processes_;
+    GameProcess* currentProcess() const;
+    bool anyGameActive() const;
+    bool currentGameActive() const;
+    bool overlapsRunningGame(const QString& directory) const;
+    bool canLaunchDuringTask() const;
+    void updateTaskControls();
+    QString taskDirectory_;
+    QMap<QString, VersionInfo> preloadStates_;
 
     QString currentGameId_;
     InstallationState installation_;
     QString currentTarget_;
     VersionInfo currentVersion_;
     bool preloading_ = false;
-    QString launchGameId_;
+    bool preparingPrefix_ = false;
     QString downloadTarget_;
+    QString downloadOperation_;
     TaskKind taskKind_ = TaskKind::None;
     void startWorker(QThread* thread, QObject* worker);
     QThread* workerThread_ = nullptr;

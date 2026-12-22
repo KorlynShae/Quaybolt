@@ -26,6 +26,7 @@ public:
 
     State state() const { return state_; }
     bool isActive() const { return state_ == State::Starting || state_ == State::Running || state_ == State::Stopping; }
+    QString workingDirectory() const { return process_.workingDirectory(); }
     QString logPath() const { return logPath_; }
     QString summary() const { return summary_; }
 

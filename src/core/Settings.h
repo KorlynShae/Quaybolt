@@ -25,7 +25,8 @@ struct ProxySetting {
 
 struct RegionConfig {
     QString installDir;    // 区服目录（可执行文件所在目录）
-    QString winePrefix;    // Wine 前缀
+    QString winePrefix;    // 栈跃按游戏和区服管理的路径
+    QString legacyPrefix;  // 仅供首次迁移，不传给 UMU
     QString language;      // 启动器首选语音包标识，按游戏和区服保存
 };
 

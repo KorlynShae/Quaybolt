@@ -12,6 +12,8 @@
 #include "Catalog.h"
 #include "Components.h"
 #include "Launch.h"
+#include "WinePrefix.h"
+#include <unistd.h>
 #include "Library.h"
 #include "VoicePacks.h"
 #include "Sophon.h"
@@ -86,7 +88,7 @@ void testPaths() {
     out() << "路径规则\n";
     expect(paths::normalizeLibraryRoot("/tmp/x/games") == "/tmp/x/games", "选中 games 本身不再嵌套");
     expect(paths::normalizeLibraryRoot("/tmp/x") == "/tmp/x/games", "普通目录补一层 games");
-    expect(paths::defaultPrefix("genshin", Region::China).endsWith("/prefixes/genshin_china"), "默认前缀命名");
+    expect(paths::defaultPrefix("genshin", Region::China).endsWith("/prefixes/Genshin_Impact/china"), "默认前缀命名");
 }
 
 void testRedaction() {
@@ -149,6 +151,58 @@ void testSettings() {
     qunsetenv("QUAYBOLT_DATA_HOME");
 }
 
+void testWinePrefix() {
+    QTemporaryDir dir;
+    qputenv("QUAYBOLT_DATA_HOME", dir.filePath("data").toUtf8());
+    const auto& game = *findGame("genshin");
+    const auto source = dir.filePath("old");
+    const auto target = paths::defaultPrefix(game.id, Region::China);
+    const auto other = paths::defaultPrefix(game.id, Region::Global);
+    auto settings = makeDefaultSettings();
+    settings.game(game.id).regions["china"].winePrefix = source;
+    expect(settings.save(), "写入旧版前缀配置");
+    auto loaded = Settings::load();
+    const auto config = loaded.regionConfig(game, Region::China);
+    expect(config.winePrefix == target && config.legacyPrefix == source &&
+           loaded.save() && Settings::load().regionConfig(game, Region::China).legacyPrefix == source,
+           "旧路径仅保留为迁移来源，保存后仍可迁移");
+    expect(!QFileInfo::exists(target), "读取配置不会创建前缀");
+    writeFile(source + "/user.reg", "old");
+    writeFile(source + "/system.reg", "registry");
+    writeFile(source + "/drive_c/test", "original");
+    expect(::symlink(".", QFile::encodeName(source + "/pfx").constData()) == 0, "创建 pfx 链接");
+    expect(::symlink("/", QFile::encodeName(source + "/z:").constData()) == 0, "创建 Wine Z 盘链接");
+    QFile::link(source + "/drive_c", source + "/c:");
+    writeFile(dir.filePath("external"), "data");
+    expect(::symlink("../external", QFile::encodeName(source + "/external").constData()) == 0, "创建外部相对链接");
+    expect(prepareWinePrefix(game, Region::China, source).isEmpty() &&
+           QFileInfo(target + "/external").canonicalFilePath() == dir.filePath("external") &&
+           QFileInfo(target + "/pfx/user.reg").isFile() && QFileInfo(target + "/z:").isSymLink() &&
+           QFileInfo(target + "/c:").symLinkTarget() == target + "/drive_c", "保留 Wine 链接与注册表");
+    writeFile(target + "/drive_c/test", "new");
+    expect(prepareWinePrefix(game, Region::China, source).isEmpty() &&
+           QFileInfo(target + "/drive_c/test").size() == 3 &&
+           QFileInfo(source + "/drive_c/test").size() == 8, "重复迁移不会覆盖已有前缀或原始数据");
+    expect(!QFileInfo::exists(other) && prepareWinePrefix(game, Region::Global, source).isEmpty() &&
+           QFileInfo(other + "/drive_c/test").size() == 8, "分区服独立迁移");
+    const auto& hsr = *findGame("hsr");
+    const auto flat = paths::flatPrefix(hsr.id, Region::Global);
+    writeFile(flat + "/user.reg", "old");
+    writeFile(flat + "/system.reg", "registry");
+    writeFile(flat + "/drive_c/data", "data");
+    const auto migrated = Settings::load().regionConfig(hsr, Region::Global);
+    expect(migrated.winePrefix.endsWith("/prefixes/Honkai_Star_Rail/global") &&
+           migrated.legacyPrefix == flat && prepareWinePrefix(hsr, Region::Global, flat).isEmpty() &&
+           QFileInfo::exists(migrated.winePrefix + "/drive_c/data"), "兼容扁平目录并按游戏名和区服迁移");
+    const auto blocked = paths::defaultPrefix(hsr.id, Region::China);
+    writeFile(blocked + "/keep", "keep");
+    expect(!prepareWinePrefix(hsr, Region::China, source).isEmpty() &&
+           QFileInfo::exists(blocked + "/keep"), "保留目标中的未知文件");
+    expect(prepareWinePrefix(hsr, Region::China, dir.filePath("missing")).isEmpty(),
+           "没有旧前缀时可直接由 UMU 初始化");
+    qunsetenv("QUAYBOLT_DATA_HOME");
+}
+
 void testLaunchPlan() {
     out() << "启动计划\n";
     LaunchRequest request;
@@ -157,7 +211,6 @@ void testLaunchPlan() {
     request.gameDirectory = "/tmp/nonexistent";
     request.umuPath = "/tmp/nonexistent/umu-run";
     request.protonPath = "/tmp";
-    request.winePrefix = "/tmp/prefix";
     PlanResult result = buildLaunchPlan(request);
     expect(!result.ok && result.errorStage == "组件", "缺少 UMU 时报告组件阶段失败");
 
@@ -191,8 +244,12 @@ void testLaunchPlan() {
     const auto launch = buildLaunchPlan(settings, *findGame("genshin"), Region::China);
     expect(launch.plan.setEnv.value("WINEPREFIX") == paths::defaultPrefix("genshin", Region::China),
            "空前缀按游戏与区服自动配置");
+    settings.game("genshin").environment.insert("WINEPREFIX", "/tmp/external");
+    settings.game("genshin").regions["china"].winePrefix = "/tmp/old";
     settings.game("genshin").environment.insert("DXVK_SHADER_CACHE_PATH", "/custom/dxvk");
     const auto custom = buildLaunchPlan(settings, *findGame("genshin"), Region::China);
+    expect(custom.plan.setEnv.value("WINEPREFIX") == paths::defaultPrefix("genshin", Region::China),
+           "高级环境变量和旧版前缀均不能覆盖托管目录");
     expect(custom.plan.setEnv.value("DXVK_SHADER_CACHE_PATH") == "/custom/dxvk" &&
            !custom.plan.managedCacheDirs.contains("/custom/dxvk"), "保留游戏高级设置中的缓存路径");
     settings.shaderCacheGiB = 0;
@@ -785,6 +842,7 @@ int main(int argc, char** argv) {
     testPaths();
     testRedaction();
     testSettings();
+    testWinePrefix();
     testLaunchPlan();
     testVerify();
     testLibrary();

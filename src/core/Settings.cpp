@@ -60,15 +60,18 @@ ProxySetting proxyFromJson(const QJsonObject& object) {
 QString regionKey(Region region) { return regionId(region); }
 
 QJsonObject regionToJson(const RegionConfig& config) {
-    return {{"installDir", config.installDir},
+    QJsonObject object{{"installDir", config.installDir},
             {"winePrefix", config.winePrefix},
             {"language", config.language}};
+    if (!config.legacyPrefix.isEmpty()) object.insert("legacyPrefix", config.legacyPrefix);
+    return object;
 }
 
 RegionConfig regionFromJson(const QJsonObject& object) {
     RegionConfig config;
     config.installDir = object.value("installDir").toString();
     config.winePrefix = object.value("winePrefix").toString();
+    config.legacyPrefix = object.value("legacyPrefix").toString();
     config.language = object.value("language").toString();
     return config;
 }
@@ -148,7 +151,7 @@ bool validSettings(const QJsonObject& root) {
         for (const auto var : game.value("env").toObject()) if (!var.isString()) return false;
         for (const auto region : game.value("regions").toObject()) {
             if (!region.isObject()) return false;
-            for (const auto* key : {"installDir", "winePrefix", "language"})
+            for (const auto* key : {"installDir", "winePrefix", "legacyPrefix", "language"})
                 if (!hasType(region.toObject(), key, QJsonValue::String)) return false;
         }
     }
@@ -172,6 +175,31 @@ GameConfig gameFromJson(const QJsonObject& object) {
     config.umuVersion = object.value("umuVersion").toString();
     config.protonVersion = object.value("protonVersion").toString();
     return config;
+}
+
+void resolvePrefixes(Settings& settings) {
+    for (const auto& game : ::quaybolt::games()) {
+        auto& config = settings.games[game.id];
+        const auto prefixOverride = config.environment.take("WINEPREFIX");
+        for (const auto region : {Region::China, Region::Global}) {
+            const auto key = regionId(region);
+            if (!config.regions.contains(key))
+                config.regions.insert(key, settings.regionConfig(game, region));
+            auto& entry = config.regions[key];
+            const auto target = paths::defaultPrefix(game.id, region);
+            const auto old = prefixOverride.isEmpty() ? entry.winePrefix : prefixOverride;
+            if (!old.isEmpty() && QDir::cleanPath(old) != target)
+                entry.legacyPrefix = old;
+            const auto flat = paths::flatPrefix(game.id, region);
+            if (QFileInfo(target + "/user.reg").isFile() && QFileInfo(target + "/system.reg").isFile() &&
+                QFileInfo(target + "/drive_c").isDir())
+                entry.legacyPrefix.clear();
+            else if (QFileInfo(flat + "/user.reg").isFile() &&
+                     (entry.legacyPrefix.isEmpty() || !QFileInfo::exists(entry.legacyPrefix)))
+                entry.legacyPrefix = flat;
+            entry.winePrefix = target;
+        }
+    }
 }
 
 }  // namespace
@@ -213,6 +241,7 @@ Settings Settings::load(QString* warning) {
     const QString file = paths::configFile();
     QFile handle(file);
     if (!handle.exists()) {
+        resolvePrefixes(settings);
         migrateComponents(settings);
         return settings;
     }
@@ -277,6 +306,7 @@ Settings Settings::load(QString* warning) {
             settings.games.insert(game.id, makeDefaultSettings().games.value(game.id));
         }
     }
+    resolvePrefixes(settings);
     migrateComponents(settings);
     return settings;
 }

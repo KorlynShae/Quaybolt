@@ -40,6 +40,7 @@ add_library(quaybolt_core STATIC
     src/core/Paths.cpp
     src/core/Settings.cpp
     src/core/Launch.cpp
+    src/core/WinePrefix.cpp
     src/core/GameProcess.cpp
     src/core/Verify.cpp
     src/core/Download.cpp
@@ -109,6 +110,10 @@ install(DIRECTORY docs/images DESTINATION ${CMAKE_INSTALL_DOCDIR}/docs FILES_MAT
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(quaybolt-prefix-test tests/prefix.cpp)
+    target_link_libraries(quaybolt-prefix-test PRIVATE quaybolt_gui)
+    add_test(NAME wine-prefix COMMAND quaybolt-prefix-test)
+    set_tests_properties(wine-prefix PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QUAYBOLT_OFFLINE_BACKGROUNDS=1" TIMEOUT 15)
     add_executable(quaybolt-uninstall-test tests/uninstall.cpp)
     target_link_libraries(quaybolt-uninstall-test PRIVATE quaybolt_gui)
     add_test(NAME launcher-version COMMAND quaybolt --version)
@@ -150,6 +155,10 @@ if(BUILD_TESTING)
         add_test(NAME appearance COMMAND quaybolt-appearance-test)
     endif()
     set_tests_properties(appearance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1;QT_QPA_PLATFORMTHEME=generic;NO_AT_BRIDGE=1;GTK_USE_PORTAL=0" TIMEOUT 15)
+    add_executable(quaybolt-concurrent-test tests/concurrent.cpp)
+    target_link_libraries(quaybolt-concurrent-test PRIVATE quaybolt_gui)
+    add_test(NAME concurrent-games COMMAND quaybolt-concurrent-test $<TARGET_FILE:quaybolt-game-stub>)
+    set_tests_properties(concurrent-games PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QUAYBOLT_OFFLINE_BACKGROUNDS=1" TIMEOUT 20)
     add_executable(quaybolt-maintenance-test tests/maintenance.cpp)
     target_link_libraries(quaybolt-maintenance-test PRIVATE quaybolt_gui)
     add_test(NAME game-maintenance COMMAND quaybolt-maintenance-test)

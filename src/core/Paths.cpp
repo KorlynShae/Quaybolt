@@ -45,6 +45,11 @@ QString libraryGameDir(const QString& libraryRoot, const GameDescriptor& game, R
 }
 
 QString defaultPrefix(const QString& gameId, Region region) {
+    const auto* game = findGame(gameId);
+    return game ? libraryGameDir(prefixesDir(), *game, region) : QString();
+}
+
+QString flatPrefix(const QString& gameId, Region region) {
     return prefixesDir() + "/" + gameId + "_" + regionId(region);
 }
 

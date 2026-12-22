@@ -394,8 +394,12 @@
         <translation>ゲーム開始</translation>
     </message>
     <message>
-        <source>已预下载</source>
-        <translation>先行取得済み</translation>
+        <source>已完成</source>
+        <translation>完了</translation>
+    </message>
+    <message>
+        <source>预下载中…</source>
+        <translation>先行取得中…</translation>
     </message>
     <message>
         <source>继续预下载</source>
@@ -1160,8 +1164,8 @@
         <translation>設定の変更を保存しますか？</translation>
     </message>
     <message>
-        <source>游戏正在运行，退出会停止游戏。仍要退出吗？</source>
-        <translation>実行中のゲームも停止します。終了しますか？</translation>
+        <source>退出将停止所有正在运行的游戏。仍要退出吗？</source>
+        <translation>終了すると実行中のすべてのゲームが停止します。終了しますか？</translation>
     </message>
     <message>
         <source>[冒烟] 截图 </source>
@@ -1340,8 +1344,8 @@
         <translation>計算中…</translation>
     </message>
     <message>
-        <source>%1/s    预计剩余下载时间 %2</source>
-        <translation>%1/s    残り時間 %2</translation>
+        <source>预计剩余 %1</source>
+        <translation>残り時間 %1</translation>
     </message>
     <message>
         <source>原神</source>
@@ -2366,6 +2370,26 @@
     <message>
         <source>语音包 </source>
         <translation>音声パック </translation>
+    </message>
+    <message>
+        <source>无法准备 Wine 前缀，原数据已保留。</source>
+        <translation>Wine プレフィックスを準備できません。元のデータは保持されています。</translation>
+    </message>
+    <message>
+        <source>Wine 前缀正在使用，请退出相关游戏后重试。</source>
+        <translation>Wine プレフィックスは使用中です。ゲームを終了してから再試行してください。</translation>
+    </message>
+    <message>
+        <source>正在迁移 Wine 前缀…</source>
+        <translation>Wine プレフィックスを移行中…</translation>
+    </message>
+    <message>
+        <source>更新中…</source>
+        <translation>更新中…</translation>
+    </message>
+    <message>
+        <source>修复中…</source>
+        <translation>修復中…</translation>
     </message>
 </context>
 </TS>

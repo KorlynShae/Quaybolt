@@ -9,13 +9,14 @@
 #include <QPlainTextEdit>
 #include <QScrollBar>
 #include <QTextBlock>
-#include <QSpinBox>
+#include <QDoubleSpinBox>
 #include "TaskPanel.h"
 #include "Paths.h"
 #include <QTemporaryDir>
 #include <QThread>
 
 #include "GamePage.h"
+#include "GamePatch.h"
 #include "LibraryPage.h"
 #include "MainWindow.h"
 
@@ -41,6 +42,28 @@ int main(int argc, char** argv) {
     update.latest = "2.0";
     {
         InstallationState state;
+        // 扫描接口已列出 4.8，正式分支仍为 4.7，旧版误存的更新不能阻止启动。
+        QSettings old(paths::appDataDir() + "/maintenance.ini", QSettings::IniFormat);
+        old.setValue(key + "/update", true);
+        old.sync();
+        if (state.action(key, true, false) != GameAction::Ready) return 84;
+        const QByteArray response = R"({"retcode":0,"data":{"game_branches":[
+            {"game":{"id":"other"},"main":{"tag":"9.0.0"}},
+            {"game":{"id":"hsr"},"main":{"tag":"4.7.0"},"pre_download":{"tag":"4.8.0"}}]}})";
+        auto release = update;
+        release.local = "4.7.0";
+        release.latest = gameBranches(response, "hsr")["main"].toObject()["tag"].toString();
+        if (release.latest != release.local || !gameBranches(response, "missing").isEmpty()) return 85;
+        state.checkedVersion(key, release);
+        if (state.action(key, true, false) != GameAction::Ready) return 86;
+        release.latest = "4.8.0";
+        state.checkedVersion(key, release);
+        if (state.action(key, true, false) != GameAction::Update) return 87;
+        release.local = "4.8.0";
+        state.checkedVersion(key, release);
+        if (state.action(key, true, false) != GameAction::Ready) return 88;
+        release.latest = "4.7.0";
+        if (release.updateAvailable()) return 89;
         state.checkedVersion(key, update);
         state.checkedVersion(key, {});
         if (state.action(key, true, false) != GameAction::Update ||
@@ -88,6 +111,20 @@ int main(int argc, char** argv) {
     if (!matches("停止")) return 13;
     game->setLaunchState(GameProcess::State::Idle, {});
     if (!matches("更新")) return 14;
+    action->click();
+    if (action->isEnabled() || action->text() != "更新中…") return 76;
+    window.findChild<LibraryPage*>()->gameActivated("hsr");
+    if (action->text() == "更新中…") return 77;
+    window.findChild<LibraryPage*>()->gameActivated("genshin");
+    if (action->text() != "更新中…") return 78;
+    // 本地拒绝连接后应恢复可重试的更新按钮。
+    QElapsedTimer wait;
+    wait.start();
+    while (!action->isEnabled() && wait.elapsed() < 4000) {
+        app.processEvents();
+        QThread::msleep(5);
+    }
+    if (!matches("更新")) return 79;
     game->setRegion(Region::Global);
     game->setInstallDir(dir);
     if (action->isEnabled()) return 15;
@@ -190,14 +227,22 @@ int main(int argc, char** argv) {
     if (!preload || !preload->isHidden()) return 32;
     page.setPreload("2.0", false, false);
     if (preload->isHidden() || !preload->isEnabled() || preload->text() != "预下载") return 33;
+    auto* manage = page.findChild<QPushButton*>("gameSettings");
+    if (!manage || preload->parentWidget() != manage->parentWidget()) return 90;
+    manage->click();
+    if (preload->isVisibleTo(&page)) return 91;
+    page.showConfiguration(false);
+    if (!preload->isVisibleTo(&page)) return 92;
+    page.setPreload("2.0", false, true);
+    if (preload->text() != "继续预下载" || !preload->isEnabled()) return 93;
     page.setPreloading(true);
     page.setBusy(true);
     button->click();
-    if (launches != 2 || !preload->isHidden()) return 34;
+    if (launches != 2 || preload->isHidden() || preload->isEnabled() || preload->text() != "预下载中…") return 34;
     page.setBusy(false);
     page.setPreloading(false);
     page.setPreload("2.0", true, true);
-    if (preload->isEnabled() || preload->text() != "已预下载" || !button->isEnabled()) return 35;
+    if (preload->isEnabled() || preload->isHidden() || preload->text() != "已完成" || !button->isEnabled()) return 35;
     page.setGameAction(GameAction::Update, true);
     if (!preload->isHidden() || button->text() != "更新") return 36;
     // 使用临时进程验证顶栏日志，不启动真实游戏。
@@ -244,7 +289,21 @@ int main(int argc, char** argv) {
     if (gameArea != QRect(ready->mapTo(&restored, QPoint()), ready->size()) ||
         primaryPosition != start->mapTo(&restored, QPoint()) ||
         !gameArea.contains(QRect(panel->mapTo(&restored, QPoint()), panel->size()))) return 69;
-    if (!panel->isVisible() || toggle->isChecked() || !panel->findChild<QSpinBox*>()->isVisible()) return 65;
+    auto* speedLimit = panel->findChild<QDoubleSpinBox*>("downloadLimit");
+    auto* limitToggle = panel->findChild<QCheckBox*>("downloadLimitEnabled");
+    if (!panel->isVisible() || toggle->isChecked() || !speedLimit || !speedLimit->isVisible() ||
+        !limitToggle || limitToggle->isChecked() || speedLimit->isEnabled() || panel->rateLimit() ||
+        !speedLimit->suffix().isEmpty()) return 65;
+    qint64 applied = -1;
+    QObject::connect(panel, &TaskPanel::limitChanged, panel, [&](qint64 rate) { applied = rate; });
+    limitToggle->click();
+    if (!speedLimit->isEnabled() || applied != 10 * 1024 * 1024) return 80;
+    speedLimit->setValue(0.5);
+    if (applied != 524288) return 81;
+    limitToggle->click();
+    if (speedLimit->isEnabled() || applied != 0) return 82;
+    limitToggle->click();
+    if (applied != 524288) return 83;
     panel->setStatus(QString(50000, 'x') + "\nfailed", true);
     app.processEvents();
     if (!gameArea.contains(QRect(panel->mapTo(&restored, QPoint()), panel->size())) ||

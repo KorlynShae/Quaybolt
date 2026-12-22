@@ -1,16 +1,13 @@
 #include "Language.h"
 #include "GamePage.h"
 #include "ComponentRegistry.h"
-#include "Paths.h"
 #include "Theme.h"
 #include <QFrame>
 #include <QShortcut>
 
-#include <QCheckBox>
-#include <QPainter>
+#include "ToggleSwitch.h"
 #include <QResizeEvent>
 #include <QStandardPaths>
-#include <QVariantAnimation>
 #include <algorithm>
 #include <QComboBox>
 #include <QFileInfo>
@@ -25,70 +22,6 @@
 #include <QVBoxLayout>
 
 namespace quaybolt {
-namespace {
-
-// 标签与开关使用同一个点击区域，保留键盘操作和无障碍状态。
-class CursorSwitch final : public QCheckBox {
-public:
-    explicit CursorSwitch(QWidget* parent) : QCheckBox(parent) {
-        setText(Text::tr("鼠标锁定"));
-        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        setCursor(Qt::PointingHandCursor);
-        setAccessibleName(Text::tr("鼠标锁定"));
-        slide_.setDuration(130);
-        slide_.setEasingCurve(QEasingCurve::OutCubic);
-        connect(&slide_, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-            position_ = value.toReal();
-            update();
-        });
-        connect(this, &QCheckBox::toggled, this, [this](bool checked) {
-            slide_.stop();
-            const qreal target = checked ? 1.0 : 0.0;
-            if (!isVisible()) {
-                position_ = target;
-                return;
-            }
-            slide_.setStartValue(position_);
-            slide_.setEndValue(target);
-            slide_.start();
-        });
-    }
-
-    QSize sizeHint() const override {
-        return {fontMetrics().horizontalAdvance(text()) + 60, std::max(30, fontMetrics().height() + 6)};
-    }
-    QSize minimumSizeHint() const override { return sizeHint(); }
-
-protected:
-    bool hitButton(const QPoint& point) const override { return rect().contains(point); }
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(palette().windowText().color());
-        p.drawText(rect().adjusted(4, 0, -50, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
-        if (!isEnabled()) p.setOpacity(0.55);
-        const bool dark = palette().window().color().lightness() < 128;
-        QColor track = isChecked() ? palette().highlight().color()
-                                   : QColor(dark ? "#53627a" : "#8996ab");
-        if (isEnabled() && underMouse()) track = track.lighter(110);
-        if (hasFocus()) {
-            p.setPen(QPen(palette().windowText().color(), 1.5));
-            p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 8, 8);
-        }
-        p.translate(width() - 50, (height() - 30) / 2);
-        p.setPen(Qt::NoPen);
-        p.setBrush(track);
-        p.drawRoundedRect(QRectF(4, 4, 42, 22), 11, 11);
-        p.setBrush(Qt::white);
-        p.drawEllipse(QPointF(15 + 20 * position_, 15), 8, 8);
-    }
-
-private:
-    QVariantAnimation slide_;
-    qreal position_ = 0;
-};
-
-}  // namespace
 
 GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
@@ -111,7 +44,7 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     cursor->setObjectName("cursorPlate");
     auto* cursorLayout = new QHBoxLayout(cursor);
     cursorLayout->setContentsMargins(10, 2, 10, 2);
-    gamescopeBox_ = new CursorSwitch(cursor);
+    gamescopeBox_ = new ToggleSwitch(Text::tr("鼠标锁定"), cursor);
     gamescopeBox_->setObjectName("lockCursor");
     cursorLayout->addWidget(gamescopeBox_);
     launch->addWidget(cursor, 0, Qt::AlignRight);
@@ -119,6 +52,11 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     auto* controls = new QHBoxLayout;
     controls->setSpacing(12);
     controls->addStretch();
+    preloadButton_ = new QPushButton(launcher_);
+    preloadButton_->setObjectName("predownload");
+    connect(preloadButton_, &QPushButton::clicked, this, &GamePage::preloadRequested);
+    preloadButton_->setMinimumSize(132, 54);
+    preloadButton_->setIconSize(QSize(20, 20));
     configure_ = new QPushButton(Theme::icon("folder"), Text::tr("管理游戏"), launcher_);
     configure_->setObjectName("gameSettings");
     configure_->setIconSize(QSize(20, 20));
@@ -126,7 +64,7 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     primaryButton_ = new QPushButton(launcher_);
     primaryButton_->setObjectName("primary");
     primaryButton_->setMinimumSize(206, 54);
-    for (auto* button : {configure_, primaryButton_}) {
+    for (auto* button : {preloadButton_, configure_, primaryButton_}) {
         button->setCursor(Qt::PointingHandCursor);
         controls->addWidget(button);
     }
@@ -173,10 +111,6 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     regionStatus_->addWidget(executableStatus_, 1);
     regionStatus_->addWidget(launchStatus_, 1);
     buttons->addLayout(regionStatus_, 1);
-    preloadButton_ = new QPushButton(actionGroup);
-    preloadButton_->setObjectName("predownload");
-    connect(preloadButton_, &QPushButton::clicked, this, &GamePage::preloadRequested);
-    buttons->addWidget(preloadButton_);
     layout->addWidget(actionGroup);
 
     auto* mainGroup = new QGroupBox(Text::tr("安装与版本"), this);
@@ -259,11 +193,8 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
     advancedForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     umuVersionBox_ = new QComboBox(advancedBody);
     protonVersionBox_ = new QComboBox(advancedBody);
-    prefixEdit_ = new QLineEdit(advancedBody);
-    prefixEdit_->setPlaceholderText(Text::tr("自动管理 · 按游戏和区服独立创建"));
     advancedForm->addRow(Text::tr("UMU 版本"), umuVersionBox_);
     advancedForm->addRow(Text::tr("DW-Proton 版本"), protonVersionBox_);
-    advancedForm->addRow(Text::tr("Wine 前缀"), prefixEdit_);
     argsEdit_ = new QLineEdit(advancedBody);
     argsEdit_->setObjectName("launchArguments");
     argsEdit_->setPlaceholderText(Text::tr("用空格分隔，含空格的参数请加双引号"));
@@ -322,7 +253,6 @@ GamePage::GamePage(QWidget* parent) : QWidget(parent) {
         emit installTargetChanged();
         emit contentChanged();
     });
-    connect(prefixEdit_, &QLineEdit::textChanged, markChanged);
     connect(gamescopeBox_, &QCheckBox::toggled, markChanged);
     connect(argsEdit_, &QLineEdit::textChanged, markChanged);
     connect(envEdit_, &QPlainTextEdit::textChanged, markChanged);
@@ -370,7 +300,7 @@ void GamePage::setGame(const GameDescriptor& game, const Settings& settings) {
                                              : Text::tr("未安装 Gamescope，暂时无法锁定鼠标。");
     gamescopeBox_->setToolTip(hint);
     gamescopeBox_->setAccessibleDescription(hint);
-    setBusy(busy_);
+    refreshControls();
 
     shownRegion_ = config != nullptr ? config->region : Region::China;
     regionBox_->setCurrentIndex(shownRegion_ == Region::China ? 0 : 1);
@@ -398,11 +328,6 @@ Region GamePage::region() const {
 }
 
 QString GamePage::installDir() const { return pathEdit_->text().trimmed(); }
-
-QString GamePage::prefix() const {
-    const QString path = prefixEdit_->text().trimmed();
-    return path.isEmpty() ? paths::defaultPrefix(gameId_, shownRegion_) : path;
-}
 
 QString GamePage::language() const { return language_; }
 
@@ -478,15 +403,15 @@ QMap<QString, QString> GamePage::environment() const {
         const QString trimmed = line.trimmed();
         if (trimmed.isEmpty() || !trimmed.contains('=')) continue;
         const int index = trimmed.indexOf('=');
+        if (trimmed.left(index).trimmed() == "WINEPREFIX") continue;
         result.insert(trimmed.left(index).trimmed(), trimmed.mid(index + 1).trimmed());
     }
     return result;
 }
 
 void GamePage::saveRegion(Region region) {
-    RegionConfig config;
+    auto config = pendingRegions_.value(regionId(region));
     config.installDir = installDir();
-    config.winePrefix = prefix();
     config.language = language();
     pendingRegions_[regionId(region)] = config;
 }
@@ -500,7 +425,6 @@ void GamePage::loadRegion(Region region) {
     setVoicePacks(Text::tr("未检测到"));
     const RegionConfig config = pendingRegions_.value(regionId(region));
     pathEdit_->setText(config.installDir);
-    setPrefix(config.winePrefix);
     language_ = config.language;
     updating_ = wasUpdating;
     emit installTargetChanged();
@@ -529,11 +453,11 @@ void GamePage::setRegion(Region region) {
     emit contentChanged();
 }
 
-void GamePage::setInstallDir(const QString& dir) { pathEdit_->setText(dir); }
-
-void GamePage::setPrefix(const QString& prefix) {
-    prefixEdit_->setText(prefix == paths::defaultPrefix(gameId_, shownRegion_) ? QString() : prefix);
+void GamePage::clearLegacyPrefix(Region region) {
+    pendingRegions_[regionId(region)].legacyPrefix.clear();
 }
+
+void GamePage::setInstallDir(const QString& dir) { pathEdit_->setText(dir); }
 
 void GamePage::setExecutableStatus(const QString& text, bool ok) {
     executableStatus_->setText(text);
@@ -552,8 +476,8 @@ void GamePage::setVerifyStatus(const QString& text, bool ok, bool incomplete) {
 
 void GamePage::setLaunchState(GameProcess::State state, const QString& summary) {
     lastState_ = state;
-    if (!launchBlocked_) launchStatus_->setText(summary.isEmpty() ? GameProcess::stateText(state) : summary);
-    setBusy(busy_);
+    launchStatus_->setText(summary.isEmpty() ? GameProcess::stateText(state) : summary);
+    refreshControls();
     QString color = "quiet";
     switch (state) {
         case GameProcess::State::Running: color = "good"; break;
@@ -567,9 +491,8 @@ void GamePage::setLaunchState(GameProcess::State state, const QString& summary) 
 
 QMap<QString, RegionConfig> GamePage::allRegions() const {
     QMap<QString, RegionConfig> result = pendingRegions_;
-    RegionConfig current;
+    auto current = pendingRegions_.value(regionId(shownRegion_));
     current.installDir = installDir();
-    current.winePrefix = prefix();
     current.language = language();
     result[regionId(shownRegion_)] = current;
     return result;
@@ -595,40 +518,56 @@ void GamePage::setGameAction(GameAction action, bool executable) {
     action_ = action;
     executable_ = executable;
     fallbackRepair_->setVisible(verificationIncomplete_ && action == GameAction::Ready);
-    setBusy(busy_);
+    refreshControls();
 }
 
 void GamePage::setPreload(const QString& version, bool complete, bool cached) {
     upcoming_ = version;
     cached_ = cached;
-    preloadButton_->setText(complete ? Text::tr("已预下载") : cached ? Text::tr("继续预下载") : Text::tr("预下载"));
+    preloadComplete_ = complete;
+    preloadButton_->setIcon(Theme::icon(complete ? "check" : "tasks"));
     preloadButton_->setToolTip(Text::tr("版本 ") + version + Text::tr(" · 仅下载资源，不影响当前游戏"));
-    preloadButton_->setEnabled(!complete);
-    setBusy(busy_);
+    refreshControls();
 }
 
 void GamePage::setPreloading(bool active) {
     preloading_ = active;
-    setBusy(busy_);
+    refreshControls();
 }
 
-void GamePage::setBusy(bool busy) {
+void GamePage::setOperationText(const QString& text) {
+    operationText_ = text;
+    refreshControls();
+}
+
+void GamePage::setBusy(bool busy, bool allowLaunch) {
     busy_ = busy;
+    allowLaunch_ = allowLaunch;
+    refreshControls();
+}
+
+void GamePage::refreshControls() {
+    const bool busy = busy_;
     umuVersionBox_->setEnabled(!busy);
     protonVersionBox_->setEnabled(!busy);
     const bool stopping = lastState_ == GameProcess::State::Stopping;
     const bool active = lastState_ == GameProcess::State::Starting || lastState_ == GameProcess::State::Running || stopping;
-    gamescopeBox_->setEnabled(gamescopeAvailable_ && !busy && !active && !launchBlocked_);
-    const bool available = !busy && !active && !launchBlocked_ && action_ != GameAction::InvalidPath;
-    const bool showProcess = active || launchBlocked_ || (lastState_ == GameProcess::State::Failed &&
-                                                         action_ == GameAction::Ready);
+    gamescopeBox_->setEnabled(gamescopeAvailable_ && !busy && !active);
+    const bool available = !busy && !active && action_ != GameAction::InvalidPath;
+    const bool showProcess = active || (lastState_ == GameProcess::State::Failed && action_ == GameAction::Ready);
     executableStatus_->setVisible(!showProcess);
     launchStatus_->setVisible(showProcess);
     primaryButton_->setToolTip(showProcess ? launchStatus_->text() : executableStatus_->text());
-    primaryButton_->setText(stopping ? Text::tr("停止中…") : active ? Text::tr("停止") : actionName());
-    preloadButton_->setVisible(!upcoming_.isEmpty() && action_ == GameAction::Ready && !busy && !launchBlocked_);
+    const auto label = busy && !operationText_.isEmpty() ? operationText_ : actionName();
+    primaryButton_->setText(stopping ? Text::tr("停止中…") : active ? Text::tr("停止") : label);
+    preloadButton_->setText(preloadComplete_ ? Text::tr("已完成") : preloading_ ? Text::tr("预下载中…") :
+                            cached_ ? Text::tr("继续预下载") : Text::tr("预下载"));
+    preloadButton_->setEnabled(!preloadComplete_ && !preloading_ && !busy);
+    preloadButton_->setVisible(!upcoming_.isEmpty() && action_ == GameAction::Ready &&
+                               (!busy || preloading_));
     clearPreload_->setVisible(cached_ && !busy);
-    primaryButton_->setEnabled(available || (preloading_ && !active && !launchBlocked_ && action_ == GameAction::Ready) || (active && !stopping && !launchBlocked_));
+    const bool canPlay = (allowLaunch_ || preloading_) && action_ == GameAction::Ready;
+    primaryButton_->setEnabled(active ? !stopping : available || canPlay);
     Theme::tone(primaryButton_, active && !stopping ? "bad" : "");
     fallbackRepair_->setEnabled(available && executable_);
     verifyButton_->setEnabled(available && (executable_ || action_ == GameAction::Repair));
@@ -640,18 +579,6 @@ void GamePage::setBusy(bool busy) {
     browseButton_->setEnabled(!busy && !active);
     importButton_->setEnabled(!busy && !active);
     pathEdit_->setReadOnly(busy || active);
-    prefixEdit_->setReadOnly(busy || active);
 }
-
-void GamePage::setLaunchBlocked(bool blocked, const QString& reason) {
-    launchBlocked_ = blocked;
-    if (blocked) {
-        launchStatus_->setText(reason.isEmpty() ? Text::tr("另一款游戏正在运行") : reason);
-        Theme::tone(launchStatus_, "warn");
-    }
-    setBusy(busy_);
-}
-
-void GamePage::appendStatus(const QString& text) { verifyStatus_->setText(text); }
 
 }  // namespace quaybolt

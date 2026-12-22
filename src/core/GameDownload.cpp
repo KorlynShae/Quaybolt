@@ -35,10 +35,6 @@ namespace quaybolt {
 
 namespace {
 
-constexpr char kChinaLauncherId[] = "jGHBHlcOq1";
-constexpr char kGlobalLauncherId[] = "VYTpXlbWo8";
-constexpr char kChinaHypHost[] = "https://hyp-api.mihoyo.com";
-constexpr char kGlobalHypHost[] = "https://sg-hyp-api.hoyoverse.com";
 constexpr char kChinaBuildHost[] = "https://api-takumi.mihoyo.com";
 constexpr char kGlobalBuildHost[] = "https://sg-public-api.hoyoverse.com";
 
@@ -249,23 +245,12 @@ bool GameDownloader::fetchManifest(QString* error, std::atomic_bool& cancel) {
         return false;
     }
 
-    const QString hypHost = china ? kChinaHypHost : kGlobalHypHost;
-    const QString launcherId = china ? kChinaLauncherId : kGlobalLauncherId;
-    const QString branchesUrl =
-        QString("%1/hyp/hyp-connect/api/getGameBranches?launcher_id=%2&game_ids[]=%3")
-            .arg(hypHost, launcherId, officialId);
-    HttpResult branches = get(branchesUrl, 30000);
+    HttpResult branches = get(branchesUrl(gameId_, region_), 30000);
     if (!branches.ok) {
         *error = Text::tr("获取分支失败：") + branches.error;
         return false;
     }
-    const QJsonObject branchesRoot = QJsonDocument::fromJson(branches.body).object();
-    const QJsonArray branchList = branchesRoot.value("data").toObject().value("game_branches").toArray();
-    if (branchList.isEmpty()) {
-        *error = Text::tr("分支接口没有返回数据");
-        return false;
-    }
-    const QJsonObject main = branchList.first().toObject().value("main").toObject();
+    const auto main = gameBranches(branches.body, officialId)["main"].toObject();
     const QString packageId = main.value("package_id").toString();
     const QString password = main.value("password").toString();
     const QString tag = main.value("tag").toString();

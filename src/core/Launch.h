@@ -29,7 +29,6 @@ struct LaunchRequest {
     QString gameDirectory;
     QString umuPath;       // umu-run 可执行文件
     QString protonPath;    // DW-Proton 版本目录
-    QString winePrefix;
     QStringList gameArgs;
     QMap<QString, QString> extraEnv;
     ProxyMode proxyMode = ProxyMode::Inherit;

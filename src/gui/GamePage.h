@@ -18,7 +18,7 @@ class QPushButton;
 
 namespace quaybolt {
 
-// 单款游戏的配置页：区服、安装路径、前缀、校验与启动。
+// 单款游戏的配置页：区服、安装路径、校验与启动。
 class GamePage : public QWidget {
     Q_OBJECT
 public:
@@ -30,7 +30,6 @@ public:
     QString gameId() const { return gameId_; }
     Region region() const;
     QString installDir() const;
-    QString prefix() const;
     QString language() const;
     void setLanguage(const QString& id);
     bool gamescope() const;
@@ -45,19 +44,18 @@ public:
     void expandAdvanced();
     void showConfiguration(bool visible);
     void setInstallDir(const QString& dir);
-    void setPrefix(const QString& prefix);
+    void clearLegacyPrefix(Region region);
     void setExecutableStatus(const QString& text, bool ok);
     void setVerifyStatus(const QString& text, bool ok, bool incomplete = false);
     void setLaunchState(GameProcess::State state, const QString& summary);
-    void setBusy(bool busy);
+    void setBusy(bool busy, bool allowLaunch = false);
+    void setOperationText(const QString& text);
     void setPreload(const QString& version, bool complete, bool cached);
     void setPreloading(bool active);
     void setGameAction(GameAction action, bool executable);
     GameAction gameAction() const { return action_; }
     QString actionName() const;
-    void setLaunchBlocked(bool blocked, const QString& reason = {});
     void setDownloadProgress(const QString& text);
-    void appendStatus(const QString& text);
 
 signals:
     void backRequested();
@@ -76,6 +74,7 @@ signals:
     void installTargetChanged();
 
 private:
+    void refreshControls();
     void setComponentVersions(const Settings& settings, const GameConfig* config);
     void loadRegion(Region region);
 
@@ -97,7 +96,6 @@ private:
     QBoxLayout* regionStatus_ = nullptr;
     QComboBox* regionBox_ = nullptr;
     QLineEdit* pathEdit_ = nullptr;
-    QLineEdit* prefixEdit_ = nullptr;
     QString language_;
     QLabel* executableStatus_ = nullptr;
     QLabel* verifyStatus_ = nullptr;
@@ -115,7 +113,9 @@ private:
     QGroupBox* advanced_ = nullptr;
     QPushButton* preloadButton_ = nullptr;
     QPushButton* clearPreload_ = nullptr;
+    QString operationText_;
     bool preloading_ = false;
+    bool preloadComplete_ = false;
     bool cached_ = false;
     QString upcoming_;
     QPushButton* primaryButton_ = nullptr;
@@ -136,7 +136,7 @@ private:
     QPushButton* fallbackRepair_ = nullptr;
     bool verificationIncomplete_ = false;
     bool busy_ = false;
-    bool launchBlocked_ = false;
+    bool allowLaunch_ = false;
     GameProcess::State lastState_ = GameProcess::State::Idle;
 };
 

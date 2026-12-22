@@ -116,7 +116,7 @@ PlanResult buildLaunchPlan(const LaunchRequest& request) {
     }
 
     // 阶段三：前缀。
-    const QString prefix = absolutePath(request.winePrefix);
+    const QString prefix = absolutePath(paths::defaultPrefix(game->id, request.region));
     if (prefix.isEmpty()) return PlanResult::failure(Text::tr("前缀"), Text::tr("未设置 Wine 前缀目录"));
 
     LaunchPlan plan;
@@ -129,7 +129,7 @@ PlanResult buildLaunchPlan(const LaunchRequest& request) {
     plan.setEnv.insert("PROTONPATH", protonPath);
     if (!game->gameId.isEmpty()) plan.setEnv.insert("GAMEID", game->gameId);
     for (auto it = request.extraEnv.cbegin(); it != request.extraEnv.cend(); ++it) {
-        plan.setEnv.insert(it.key(), it.value());
+        if (it.key() != "WINEPREFIX") plan.setEnv.insert(it.key(), it.value());
     }
     configureShaderCache(plan, request);
     // 复用已下载的运行时与缓存。
@@ -195,7 +195,6 @@ PlanResult buildLaunchPlan(const Settings& settings, const GameDescriptor& game,
     request.gameDirectory = regionConfig.installDir;
     request.umuPath = resolvedUmuPath(settings, game);
     request.protonPath = resolvedProtonPath(settings, game);
-    request.winePrefix = regionConfig.winePrefix.isEmpty() ? paths::defaultPrefix(game.id, region) : regionConfig.winePrefix;
     // UMU 准备 Steam Linux Runtime 时使用组件下载代理。
     request.proxyMode = settings.componentProxy.mode;
     request.proxyUrl = settings.componentProxy.url;

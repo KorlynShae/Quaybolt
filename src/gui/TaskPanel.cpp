@@ -14,7 +14,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
-#include <QSpinBox>
+#include "ToggleSwitch.h"
+#include <QDoubleSpinBox>
 #include <QScrollBar>
 #include <QLocale>
 #include <QVBoxLayout>
@@ -22,6 +23,8 @@
 namespace quaybolt {
 
 namespace {
+constexpr qint64 MiB = 1024 * 1024;
+
 // 只限制界面文本，保留文件中的原始输出。避免一条无换行输出占用大量内存。
 QString displayText(const QString& text) {
     constexpr int limit = 4096;
@@ -81,20 +84,33 @@ TaskPanel::TaskPanel(QWidget* parent) : QWidget(parent) {
     controls->setContentsMargins(0, 0, 0, 0);
     speed_ = new QLabel(transfer_);
     speed_->setWordWrap(true);
-    limit_ = new QSpinBox(transfer_);
-    limit_->setRange(0, 1048576);
-    limit_->setSuffix(" KiB/s");
-    limit_->setSpecialValueText(Text::tr("不限速"));
-    limit_->setSingleStep(1024);
+    limitEnabled_ = new ToggleSwitch(Text::tr("总限速"), transfer_);
+    limitEnabled_->setObjectName("downloadLimitEnabled");
+    limit_ = new QDoubleSpinBox(transfer_);
+    limit_->setObjectName("downloadLimit");
+    limit_->setAccessibleName(Text::tr("总限速") + " (MiB/s)");
+    limit_->setDecimals(2);
+    limit_->setRange(0.01, 1024);
+    limit_->setValue(10);
+    limit_->setEnabled(false);
+    limit_->setKeyboardTracking(false);
+    limit_->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    limit_->setAlignment(Qt::AlignCenter);
     pause_ = new QPushButton(Text::tr("暂停"), transfer_);
     pause_->setCheckable(true);
     controls->addWidget(speed_, 1);
-    controls->addWidget(new QLabel(Text::tr("总限速"), transfer_));
+    controls->addWidget(limitEnabled_);
     controls->addWidget(limit_);
+    controls->addWidget(new QLabel("MiB/s", transfer_));
+    controls->addSpacing(8);
     controls->addWidget(pause_);
     layout->addWidget(transfer_);
     transfer_->hide();
-    connect(limit_, &QSpinBox::valueChanged, this, [this] { emit limitChanged(rateLimit()); });
+    connect(limitEnabled_, &QCheckBox::toggled, this, [this](bool enabled) {
+        limit_->setEnabled(enabled);
+        emit limitChanged(rateLimit());
+    });
+    connect(limit_, &QDoubleSpinBox::valueChanged, this, [this] { emit limitChanged(rateLimit()); });
     connect(pause_, &QPushButton::toggled, this, [this](bool paused) {
         pause_->setText(paused ? Text::tr("继续") : Text::tr("暂停"));
         speed_->setText(paused ? Text::tr("已暂停") : Text::tr("正在计算速度…"));
@@ -246,7 +262,9 @@ void TaskPanel::appendLog(const QString& line) {
         file.write(entry.toUtf8() + '\n');
 }
 
-qint64 TaskPanel::rateLimit() const { return qint64(limit_->value()) * 1024; }
+qint64 TaskPanel::rateLimit() const {
+    return limitEnabled_->isChecked() ? qRound64(limit_->value() * MiB) : 0;
+}
 
 void TaskPanel::showTransfer(bool visible) {
     transfer_->setVisible(visible);
@@ -258,7 +276,8 @@ void TaskPanel::transferStats(qint64 rate, qint64 seconds, bool paused) {
     if (paused || pause_->isChecked()) return;
     QString eta = seconds < 0 ? Text::tr("估算中") : QString("%1:%2:%3")
         .arg(seconds / 3600).arg(seconds / 60 % 60, 2, 10, QChar('0')).arg(seconds % 60, 2, 10, QChar('0'));
-    speed_->setText(Text::tr("%1/s    预计剩余下载时间 %2").arg(QLocale().formattedDataSize(rate, 1), eta));
+    const auto speed = QLocale().toString(double(rate) / MiB, 'f', 2) + " MiB/s";
+    speed_->setText(speed + "\n" + Text::tr("预计剩余 %1").arg(eta));
 }
 
 void TaskPanel::finish() {

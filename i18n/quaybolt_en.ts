@@ -394,8 +394,12 @@
         <translation>Play</translation>
     </message>
     <message>
-        <source>已预下载</source>
-        <translation>Preloaded</translation>
+        <source>已完成</source>
+        <translation>Completed</translation>
+    </message>
+    <message>
+        <source>预下载中…</source>
+        <translation>Preloading…</translation>
     </message>
     <message>
         <source>继续预下载</source>
@@ -1160,8 +1164,8 @@ Path kept. Check the server and installation.</translation>
         <translation>Save your changes to settings?</translation>
     </message>
     <message>
-        <source>游戏正在运行，退出会停止游戏。仍要退出吗？</source>
-        <translation>Quitting will stop the running game. Quit anyway?</translation>
+        <source>退出将停止所有正在运行的游戏。仍要退出吗？</source>
+        <translation>Quitting will stop all running games. Quit anyway?</translation>
     </message>
     <message>
         <source>[冒烟] 截图 </source>
@@ -1340,8 +1344,8 @@ Path kept. Check the server and installation.</translation>
         <translation>Estimating…</translation>
     </message>
     <message>
-        <source>%1/s    预计剩余下载时间 %2</source>
-        <translation>%1/s    Time left %2</translation>
+        <source>预计剩余 %1</source>
+        <translation>Time left %1</translation>
     </message>
     <message>
         <source>原神</source>
@@ -2366,6 +2370,26 @@ Path kept. Check the server and installation.</translation>
     <message>
         <source>语音包 </source>
         <translation> voice pack </translation>
+    </message>
+    <message>
+        <source>无法准备 Wine 前缀，原数据已保留。</source>
+        <translation>Could not prepare the Wine prefix. The original data is intact.</translation>
+    </message>
+    <message>
+        <source>Wine 前缀正在使用，请退出相关游戏后重试。</source>
+        <translation>The Wine prefix is in use. Close the game and try again.</translation>
+    </message>
+    <message>
+        <source>正在迁移 Wine 前缀…</source>
+        <translation>Migrating the Wine prefix…</translation>
+    </message>
+    <message>
+        <source>更新中…</source>
+        <translation>Updating…</translation>
+    </message>
+    <message>
+        <source>修复中…</source>
+        <translation>Repairing…</translation>
     </message>
 </context>
 </TS>

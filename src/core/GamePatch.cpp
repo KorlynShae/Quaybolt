@@ -87,23 +87,37 @@ QString cachedPatchBase(const QString& cache, const QString& target) {
     return base;
 }
 
+QString branchesUrl(const QString& game, Region region) {
+    const bool cn = region == Region::China;
+    const QString host = cn ? "https://hyp-api.mihoyo.com" : "https://sg-hyp-api.hoyoverse.com";
+    return host + "/hyp/hyp-connect/api/getGameBranches?launcher_id=" +
+        (cn ? "jGHBHlcOq1" : "VYTpXlbWo8") + "&game_ids%5B%5D=" + officialGameId(game, region);
+}
+
+QJsonObject gameBranches(const QByteArray& response, const QString& officialId) {
+    const auto json = QJsonDocument::fromJson(response).object();
+    if (json["retcode"].toInt(-1) != 0 || officialId.isEmpty()) return {};
+    for (const auto item : json["data"].toObject()["game_branches"].toArray()) {
+        const auto obj = item.toObject();
+        if (obj["game"].toObject()["id"].toString() == officialId) return obj;
+    }
+    return {};
+}
+
 // 目标留空时查询预下载，正式更新必须精确匹配已发布版本。
 PatchBuild queryPatch(const QString& game, Region region, const QString& root, const QString& base,
-                      const QString& target, const ProxySetting& proxy, std::atomic_bool& cancel) {
+                      const QString& target, const ProxySetting& proxy, std::atomic_bool& cancel,
+                      const QJsonObject& branches) {
     const auto* descriptor = findGame(game);
     if (!descriptor || base.isEmpty() || cancel.load()) return {};
     const bool cn = region == Region::China;
-    const QString id = officialGameId(game, region);
-    const QString host = cn ? "https://hyp-api.mihoyo.com" : "https://sg-hyp-api.hoyoverse.com";
-    const auto response = httpGet(host + "/hyp/hyp-connect/api/getGameBranches?launcher_id=" +
-        (cn ? "jGHBHlcOq1" : "VYTpXlbWo8") + "&game_ids%5B%5D=" + id, proxy, 12000, &cancel);
-    if (!response.ok) return {};
-    QJsonObject branch;
-    for (auto item : QJsonDocument::fromJson(response.body).object()["data"].toObject()["game_branches"].toArray()) {
-        auto obj = item.toObject();
-        if (obj["game"].toObject()["id"].toString() == id)
-            branch = obj[target.isEmpty() ? "pre_download" : "main"].toObject();
+    auto current = branches;
+    if (current.isEmpty()) {
+        const auto response = httpGet(branchesUrl(game, region), proxy, 12000, &cancel);
+        if (!response.ok) return {};
+        current = gameBranches(response.body, officialGameId(game, region));
     }
+    const auto branch = current[target.isEmpty() ? "pre_download" : "main"].toObject();
     const QString tag = branch["tag"].toString();
     if ((!target.isEmpty() && tag != target) || QVersionNumber::fromString(tag) <= QVersionNumber::fromString(base) ||
         !branch["diff_tags"].toArray().contains(base)) return {};

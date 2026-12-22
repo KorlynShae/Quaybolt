@@ -21,6 +21,7 @@
 #include "GameDownload.h"
 #include "GameProcess.h"
 #include "Launch.h"
+#include "WinePrefix.h"
 #include "Paths.h"
 #include "Settings.h"
 #include "Language.h"
@@ -51,7 +52,7 @@ int usage(int code = 0) {
              "  --dir <path>          区服游戏目录（可执行文件所在目录）\n"
              "  --umu <path>          umu-run 可执行文件\n"
              "  --proton <path>       DW-Proton 版本目录\n"
-             "  --prefix <path>       Wine 前缀目录\n"
+             "  --prefix <path>       旧 Wine 前缀（仅用于首次迁移）\n"
              "  --proxy <mode>        inherit（默认）、direct、custom\n"
              "  --proxy-url <url>     custom 模式的代理地址\n"
              "  --gamescope           用 Gamescope 全屏启动并锁定鼠标\n"
@@ -533,13 +534,12 @@ int main(int argc, char** argv) {
 
     LaunchRequest request;
     request.gameId = gameId;
-    request.shaderCacheGiB = Settings::load().shaderCacheGiB;
+    const auto launchSettings = Settings::load();
+    request.shaderCacheGiB = launchSettings.shaderCacheGiB;
     request.region = *region;
     request.gameDirectory = dir.isEmpty() ? paths::libraryGameDir(paths::defaultLibraryRoot(), *game, *region) : dir;
     request.umuPath = umu;
     request.protonPath = proton;
-    request.winePrefix =
-        prefix.isEmpty() ? paths::defaultPrefix(game->id, *region) : prefix;
     request.gameArgs = gameArgs;
     request.proxyMode = *proxyMode;
     request.proxyUrl = proxyUrl;
@@ -561,6 +561,13 @@ int main(int argc, char** argv) {
 
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
+
+    const auto legacy = prefix.isEmpty() ? launchSettings.regionConfig(*game, *region).legacyPrefix : prefix;
+    const auto prefixError = prepareWinePrefix(*game, *region, legacy);
+    if (!prefixError.isEmpty()) {
+        err() << prefixError << "\n";
+        return 1;
+    }
 
     GameProcess process;
     QObject::connect(&process, &GameProcess::logLine, [](const QString& line) { out() << line << "\n"; });

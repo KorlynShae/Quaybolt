@@ -112,7 +112,7 @@ void Theme::refresh() {
         QFrame#gameConfiguration { background: @bg; border: none; }
         QFrame#cursorPlate { background: @glass; border: 1px solid @edge; border-radius: 17px; }
         QFrame#header QPushButton { padding: 7px 10px; }
-        QPushButton#gameSettings { font-size: 15px; font-weight: 600; border-radius: 12px; }
+        QPushButton#gameSettings, QPushButton#predownload { font-size: 15px; font-weight: 600; border-radius: 12px; }
         QPushButton#closeGameSettings, QPushButton#backFromSettings, QPushButton#backToLibrary { padding: 7px 12px; }
         QPushButton#backToLibrary { background: @glass; }
         QPushButton#backToLibrary:hover { background: @tint; }
@@ -155,7 +155,7 @@ void Theme::refresh() {
                       border-radius: 8px; font-weight: 550; }
         QPushButton:hover { background: @tint; color: @accent; }
         QPushButton:pressed { border-color: @accent; }
-        QPushButton:focus, QComboBox:focus, QSpinBox:focus, QLineEdit:focus, QPlainTextEdit:focus { border-color: @accent; }
+        QPushButton:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus, QPlainTextEdit:focus { border-color: @accent; }
         QPushButton[flat="true"] { border-color: transparent; color: @secondary; background: transparent; }
         QPushButton[flat="true"]:hover, QPushButton[flat="true"]:checked { background: @tint; color: @accent; }
         QPushButton[themeChoice="true"] { padding: 99px 8px 12px; border: 2px solid @edge; border-radius: 12px; }
@@ -168,11 +168,12 @@ void Theme::refresh() {
         QPushButton:disabled, QPushButton#primary:disabled, QComboBox:disabled, QLineEdit:disabled {
             background: @bg; color: @secondary; border-color: @edge; }
         QPushButton[hasMenu="true"] { padding-right: 25px; }
-        QLineEdit, QComboBox, QPlainTextEdit, QSpinBox { border: 1px solid @edge; border-radius: 7px;
+        QLineEdit, QComboBox, QPlainTextEdit, QSpinBox, QDoubleSpinBox { border: 1px solid @edge; border-radius: 7px;
            background: @field; padding: 6px 10px; selection-background-color: #3067d7; selection-color: white; }
         QComboBox { padding-right: 24px; }
         QComboBox::drop-down { border: none; width: 26px; }
         QComboBox::down-arrow { image: url(:/chevron.xpm); width: 10px; height: 6px; }
+        QDoubleSpinBox:disabled { background: @edge; color: @secondary; }
         QSpinBox { padding-right: 20px; }
         QSpinBox::up-button, QSpinBox::down-button { width: 18px; border: none; }
         QSpinBox::up-arrow { image: url(:/chevron-up.xpm); width: 10px; height: 6px; }
@@ -213,6 +214,9 @@ QIcon Theme::icon(const QString& name) {
         p.drawLine(3, 16, 3, 20);
         p.drawLine(3, 20, 21, 20);
         p.drawLine(21, 20, 21, 16);
+    } else if (name == "check") {
+        p.drawLine(4, 12, 10, 18);
+        p.drawLine(10, 18, 21, 6);
     } else if (name == "logs") {
         p.drawRoundedRect(QRectF(4, 2.5, 16, 19), 2, 2);
         for (int y : {8, 12, 16}) p.drawLine(8, y, y == 16 ? 13 : 16, y);

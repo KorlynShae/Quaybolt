@@ -3,7 +3,8 @@
 #include <QWidget>
 
 class QStackedWidget;
-class QSpinBox;
+class QCheckBox;
+class QDoubleSpinBox;
 class QLabel;
 class QPlainTextEdit;
 class QProgressBar;
@@ -38,7 +39,8 @@ private:
     void updateSummary();
     QWidget* transfer_ = nullptr;
     QPushButton* pause_ = nullptr;
-    QSpinBox* limit_ = nullptr;
+    QCheckBox* limitEnabled_ = nullptr;
+    QDoubleSpinBox* limit_ = nullptr;
     QLabel* speed_ = nullptr;
     QLabel* title_ = nullptr;
     QLabel* status_ = nullptr;

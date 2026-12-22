@@ -103,6 +103,8 @@ GameProcess::GameProcess(QObject* parent) : QObject(parent) {
 }
 
 GameProcess::~GameProcess() {
+    // 直接销毁窗口时，等待子进程退出不能再回调已开始析构的界面。
+    disconnect(&process_, nullptr, this, nullptr);
     if (process_.state() != QProcess::NotRunning) {
         killGroup(SIGKILL);
         process_.kill();
