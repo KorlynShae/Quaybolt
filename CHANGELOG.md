@@ -6,6 +6,8 @@
 
 ### 未发布
 
+### 0.2.1（预发布，2026-12-22）
+
 - 修复更改游戏库目录后已有游戏仍显示未安装的问题。启动或保存设置时会重新检查标准目录，保留有效的手动安装路径。
 
 ### 0.2.0（预发布，2026-12-21）
@@ -45,6 +47,8 @@
 ## English
 
 ### Unreleased
+
+### 0.2.1 (Pre-release, 2026-12-22)
 
 - Fixed installed games appearing as missing after a library change. Quaybolt checks standard folders at startup and when saving settings, keeping valid custom paths.
 
